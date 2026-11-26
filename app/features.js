@@ -72,6 +72,30 @@ const CALC=[
  {n:'Temps de réverbération (Sabine)',f:[['Volume (m³)',200],['Absorption équivalente (m²)',40]],r:([V,A])=>`TR = ${(0.161*V/A).toFixed(2)} s`}
 ];
 
+function synSVG(c){
+  const N=[],ix={},E=[],H=44,pad=24,txt=c.t.replace(/→/g,'->');
+  const nd=raw=>{let n=raw.trim();const pill=/^\(.*\)$/.test(n);if(pill)n=n.slice(1,-1).trim();if(!n)return -1;const k=n.toLowerCase();
+    if(!(k in ix)){ix[k]=N.length;N.push({n,pill,w:Math.max(96,n.length*7.6+28)})}else if(pill)N[ix[k]].pill=true;return ix[k]};
+  txt.split('\n').forEach(l=>{const p=l.trim().split(/\s+-([^>]*)>\s*/);let b=-1;
+    for(let i=0;i<p.length;i+=2){const a=nd(p[i]);if(i&&a>=0&&b>=0)E.push([b,a,(p[i-1]||'').replace(/-+$/,'').trim()]);b=a}});
+  const svg=(w,h,body)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;font:13px 'Segoe UI',system-ui,sans-serif" fill="currentColor">${body}</svg>`;
+  if(!N.length)return svg(300,60,'<text x="150" y="35" text-anchor="middle">Synoptique vide</text>');
+  const L=N.map(()=>0);for(let k=0;k<N.length;k++)E.forEach(([s,t])=>{if(s!==t&&L[t]<L[s]+1)L[t]=Math.min(L[s]+1,N.length-1)});
+  const G=[];N.forEach((_,i)=>(G[L[i]]=G[L[i]]||[]).push(i));const g2=G.filter(g=>g&&g.length),mx=Math.max(...g2.map(g=>g.length)),mw=Math.max(...N.map(n=>n.w)),V=c.v;
+  const X=[],Y=[];let W,Ht;
+  if(!V){let off=pad;const sp=H+34,mid=pad+(mx-1)*sp/2+H/2;g2.forEach(g=>{const w=Math.max(0,...g.map(i=>N[i].w));g.forEach((i,k)=>{X[i]=off+w/2;Y[i]=mid+(k-(g.length-1)/2)*sp});off+=w+(g.length?84:0)});W=off-84+pad;Ht=2*pad+(mx-1)*sp+H}
+  else{const sp=mw+36,mid=pad+(mx-1)*sp/2+mw/2;g2.forEach((g,li)=>g.forEach((i,k)=>{Y[i]=pad+H/2+li*(H+60);X[i]=mid+(k-(g.length-1)/2)*sp}));W=2*pad+(mx-1)*sp+mw;Ht=2*pad+g2.length*H+(g2.length-1)*60}
+  let o='<defs><marker id="sy-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+  E.forEach(([s,t,l])=>{let x1,y1,x2,y2,d;
+    if(!V){x1=X[s]+N[s].w/2;y1=Y[s];x2=X[t]-N[t].w/2;y2=Y[t];const dx=Math.max(30,Math.abs(x2-x1)/2);d=`M${x1} ${y1}C${x1+dx} ${y1} ${x2-dx} ${y2} ${x2} ${y2}`}
+    else{x1=X[s];y1=Y[s]+H/2;x2=X[t];y2=Y[t]-H/2;const dy=Math.max(24,Math.abs(y2-y1)/2);d=`M${x1} ${y1}C${x1} ${y1+dy} ${x2} ${y2-dy} ${x2} ${y2}`}
+    o+=`<path d="${d}" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="1.6" marker-end="url(#sy-ar)"/>`;
+    if(l)o+=V?`<text x="${(x1+x2)/2+8}" y="${(y1+y2)/2+4}" font-size="11" opacity=".85">${esc(l)}</text>`:`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-7}" text-anchor="middle" font-size="11" opacity=".85">${esc(l)}</text>`});
+  N.forEach((n,i)=>{const c1=n.pill?'#ff9f6b':'#7c9aff';
+    o+=`<rect x="${X[i]-n.w/2}" y="${Y[i]-H/2}" width="${n.w}" height="${H}" rx="${n.pill?22:8}" fill="${c1}" fill-opacity=".16" stroke="${c1}" stroke-width="1.6"/><text x="${X[i]}" y="${Y[i]+5}" text-anchor="middle">${esc(n.n)}</text>`});
+  return svg(Math.round(W),Math.round(Ht),o);
+}
+
 //--DOM
 document.querySelector('style').textContent+=`
 .tabs{display:flex;gap:2px;flex-wrap:wrap}.tabs button{border:1px solid var(--line);flex:1;padding:6px 4px;font-size:13px}.tabs button.on{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
@@ -107,10 +131,17 @@ const chw=mkEl(`<h3>Graphique</h3>
 <div><h4>Exemples</h4><div class="pal" id="cex"></div></div>
 <p class="hint">Une ligne par ligne de données, colonnes séparées par <b>;</b> ou tabulation (le copier-coller depuis Excel fonctionne). La première ligne contient les noms des séries. Pour une fonction, écrivez une expression par ligne, par exemple <b>sin(2*pi*x)</b>. Cliquez sur un graphique du document pour le modifier.</p>`,'t-ch');
 const ouw=mkEl(`<h3>Calculs audiovisuel</h3><div id="cl" style="display:flex;flex-direction:column;gap:8px"></div><div><h4>Symboles à insérer</h4><div class="pal" id="sy"></div></div><p class="hint">Chaque calcul se met à jour en direct. « Insérer » place le résultat dans le document, à l’endroit du curseur.</p>`,'t-ou');
+const syw=mkEl(`<h3>Synoptique</h3>
+<textarea id="sd" spellcheck="false" style="height:150px;font-size:14px" aria-label="Synoptique"></textarea>
+<label><input type="checkbox" id="sv"> Disposition verticale</label>
+<div id="spv" style="background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px;overflow:auto"></div>
+<div class="row"><button class="main" id="sins">Insérer</button><button id="sdel" style="display:none;color:#ff8a80">Supprimer</button></div>
+<div><h4>Exemples</h4><div class="pal" id="sex"></div></div>
+<p class="hint">Écrivez la chaîne avec des flèches : <b>Micro -&gt; Console -&gt; Ampli</b>. Une ligne par chaîne : un même nom désigne le même bloc, ce qui crée les branches. Pour nommer un câble : <b>Micro -XLR-&gt; Console</b>. Un nom entre parenthèses, comme <b>(Enceintes)</b>, devient une entrée ou une sortie (en orange). Cliquez sur un synoptique du document pour le modifier.</p>`,'t-sy');
 const tabs=document.createElement('div');tabs.className='tabs';
-const show=id=>{[eqw,tbw,chw,ouw].forEach(t=>t.classList.toggle('on',t.id===id));[...tabs.children].forEach(b=>b.classList.toggle('on',b.dataset.t===id))};
-[['t-eq','Équation'],['t-tb','Tableau'],['t-ch','Graphique'],['t-ou','Outils']].forEach(([id,l])=>{const b=btn(tabs,l,()=>show(id));b.dataset.t=id});
-P.append(tabs,eqw,tbw,chw,ouw);show('t-eq');
+const show=id=>{[eqw,tbw,chw,syw,ouw].forEach(t=>t.classList.toggle('on',t.id===id));[...tabs.children].forEach(b=>b.classList.toggle('on',b.dataset.t===id))};
+[['t-eq','Équation'],['t-tb','Tableau'],['t-ch','Graphique'],['t-sy','Synoptique'],['t-ou','Outils']].forEach(([id,l])=>{const b=btn(tabs,l,()=>show(id));b.dataset.t=id});
+P.append(tabs,eqw,tbw,chw,syw,ouw);show('t-eq');
 
 function putInline(n){doc.focus();const s=getSelection();let r=saved;if(!r||!doc.contains(r.commonAncestorContainer)){r=document.createRange();r.selectNodeContents(doc);r.collapse(false)}
   s.removeAllRanges();s.addRange(r);r.deleteContents();r.insertNode(n);r=document.createRange();r.setStartAfter(n);r.collapse(true);s.removeAllRanges();s.addRange(r);saved=r.cloneRange();store()}
@@ -156,7 +187,7 @@ $('cins').onclick=()=>{const c=cget();if(!c.data.trim()){alert('Saisissez d’ab
   const n=curCh||Object.assign(document.createElement('div'),{className:'cht'});n.contentEditable='false';n.dataset.c=JSON.stringify(c);n.innerHTML=chartSVG(c);
   if(!curCh)putBlock(n);cstop();store()};
 $('cdel').onclick=()=>{if(curCh){curCh.remove();cstop();store()}};
-doc.addEventListener('click',e=>{const q=e.target.closest('.cht');if(!q)return;cstop();stopEdit();curCh=q;q.classList.add('on');cset(JSON.parse(q.dataset.c));$('cdel').style.display='inline-block';$('cins').textContent='Modifier';show('t-ch')});
+doc.addEventListener('click',e=>{const q=e.target.closest('.cht:not(.syn)');if(!q)return;cstop();stopEdit();curCh=q;q.classList.add('on');cset(JSON.parse(q.dataset.c));$('cdel').style.display='inline-block';$('cins').textContent='Modifier';show('t-ch')});
 $('cfrom').onclick=()=>{const c=curCell(),t=c&&c.closest('table');if(!t){alert('Cliquez d’abord dans une cellule du tableau à représenter.');return}
   $('cd').value=[...t.rows].map(r=>[...r.cells].map(x=>x.textContent.trim()).join(';')).join('\n');if($('ct').value==='func')$('ct').value='bar';cref()};
 [['Courbe de Bode',{type:'func',title:'Filtre passe-bas (fc = 1 kHz)',xl:'Fréquence (Hz)',yl:'Gain (dB)',data:'20*log10(1/sqrt(1+(x/1000)^2))',logx:true,x0:20,x1:20000}],
@@ -173,3 +204,20 @@ CALC.forEach(k=>{const d=document.createElement('details'),box=document.createEl
   ins.forEach(i=>i.oninput=run);run();box.append(out);
   const row=document.createElement('div');btn(row,'Insérer le résultat',()=>putInline(document.createTextNode(out.textContent)),'','main');box.append(row);d.append(box);$('cl').append(d)});
 ['dB','dBu','dBV','dB SPL','Hz','kHz','MHz','µs','ms','Ω','λ','±','°','×','→'].forEach(s=>btn($('sy'),s,()=>putInline(document.createTextNode(s+' '))));
+
+/* Synoptiques */
+let curSy=null;const SPH='(Micro) -XLR-> Console -> (Enceintes)';
+const sget=()=>({t:$('sd').value,v:$('sv').checked});
+const sref=()=>{const c=sget();$('sd').placeholder=SPH;try{$('spv').innerHTML=synSVG(c.t.trim()?c:{t:SPH,v:c.v})}catch(_){$('spv').textContent='Synoptique incomplet'}};
+const sstop=()=>{if(curSy)curSy.classList.remove('on');curSy=null;$('sdel').style.display='none';$('sins').textContent='Insérer'};
+['sd','sv'].forEach(i=>{$(i).addEventListener('input',sref);$(i).addEventListener('change',sref)});
+$('sins').onclick=()=>{const c=sget();if(!c.t.trim()){alert('Écrivez d’abord votre chaîne, par exemple : Micro -> Console -> Ampli');return}
+  const n=curSy||Object.assign(document.createElement('div'),{className:'cht syn'});n.contentEditable='false';n.dataset.s=JSON.stringify(c);n.innerHTML=synSVG(c);
+  if(!curSy)putBlock(n);sstop();store()};
+$('sdel').onclick=()=>{if(curSy){curSy.remove();sstop();store()}};
+doc.addEventListener('click',e=>{const q=e.target.closest('.syn');if(!q)return;sstop();stopEdit();curSy=q;q.classList.add('on');const c=JSON.parse(q.dataset.s);$('sd').value=c.t;$('sv').checked=c.v;sref();$('sdel').style.display='inline-block';$('sins').textContent='Modifier';show('t-sy')});
+[['Chaîne son','(Micro voix) -XLR-> Console\n(Micro guitare) -XLR-> Console\n(Ordinateur) -Jack-> Console\nConsole -AES-> Enregistreur\nConsole -> Ampli -> (Enceintes)'],
+ ['Régie vidéo','(Caméra 1) -SDI-> Mélangeur\n(Caméra 2) -SDI-> Mélangeur\n(Ordinateur) -HDMI-> Mélangeur\nMélangeur -HDMI-> (Moniteur)\nMélangeur -> Encodeur -> (Streaming)'],
+ ['Post-production','(Rushes) -> Dérushage -> Montage -> Étalonnage -> Mixage -> Export -> (Diffusion)']
+].forEach(([l,t])=>btn($('sex'),l,()=>{sstop();$('sd').value=t;sref()}));
+sref();
