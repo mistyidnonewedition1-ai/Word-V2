@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathÉditeur</title>
+<style>
+:root{color-scheme:dark;--desk:#12151c;--bar:#1a1e29;--paper:#1f2431;--field:#161a24;--ink:#e7eaf3;--soft:#9aa4b8;--line:#2d3446;--acc:#7c9aff;--accbg:#242d4a;--grid:#2e3c63;--vgrid:#262f4b;--margin:#8a4150}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--desk);display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 16px;background:var(--bar);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.01em;color:var(--acc);margin-right:4px}
+.grp{display:flex;gap:2px;padding-right:14px;border-right:1px solid var(--line)}
+.grp:last-of-type{border:0}
+.sp{flex:1}
+button{font:inherit;font-size:14px;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{background:var(--accbg)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.main{background:var(--acc);color:#0d1326;font-weight:600}
+button.main:hover{background:#9bb2ff}
+button.out{border-color:var(--line)}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:1fr 372px}
+.scroll{overflow:auto;padding:28px 20px 60px}
+#doc{width:min(794px,100%);min-height:1123px;margin:0 auto;background:var(--paper);color:var(--ink);padding:32px 56px 64px 104px;font:16px/32px Cambria,Georgia,serif;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.45);outline:none}
+#doc.seyes{background-image:linear-gradient(to right,transparent 79px,var(--margin) 79px,var(--margin) 81px,transparent 81px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(to right,var(--vgrid) 1px,transparent 1px);background-size:100% 100%,100% 32px,32px 100%;background-position:0 0,0 23px,0 0}
+#doc h2{font-size:1.6em;line-height:64px;margin:0;color:var(--acc)}
+#doc p,#doc ul{margin:0}
+.eq{display:inline-block;padding:0 4px;border-radius:5px;cursor:pointer;vertical-align:middle;line-height:1.2}
+.eq:hover,.eq.on{background:var(--accbg);box-shadow:0 0 0 1px var(--acc) inset}
+.eq.blk{display:block;text-align:center;margin:8px 0}
+math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",serif;font-size:1.2em}
+.panel{background:var(--bar);border-left:1px solid var(--line);padding:18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.panel h3{margin:0;font-size:16px}
+.panel h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--soft)}
+textarea{width:100%;height:72px;font:16px/1.4 Consolas,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:none;background:var(--field);color:var(--ink)}
+#pv{min-height:96px;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;align-items:center;justify-content:center;overflow-x:auto}
+#pv math{font-size:1.7em}
+#pv.err{color:var(--soft);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pal{display:flex;flex-wrap:wrap;gap:4px}
+.pal button{border-color:var(--line);min-width:38px;padding:5px 8px;background:var(--field)}
+.pal button:hover{border-color:var(--acc);background:var(--accbg)}
+.chips button{font-family:Consolas,Menlo,monospace;font-size:13px;border:1px dashed var(--line);padding:4px 8px}
+.hint{font-size:13px;color:var(--soft);margin:0;line-height:1.5}
+label{font-size:14px;display:flex;gap:6px;align-items:center}
+#del{display:none;color:#ff8a80}
+@media (max-width:900px){.wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}.panel{order:-1;border:0;border-bottom:1px solid var(--line);max-height:48vh}#doc{padding:24px 20px 40px 44px}#doc.seyes{background-position:0 0,0 23px,0 0}}
+@media print{body{background:#fff;display:block}.bar,.panel{display:none}.wrap{display:block}.scroll{padding:0;overflow:visible}#doc{box-shadow:none;width:100%;padding:0;background:none!important}.eq:hover{background:none;box-shadow:none}#doc,#doc h2{color:#000!important}}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Mise en forme">
+  <span class="brand">MathÉditeur</span>
+  <div class="grp">
+    <button data-cmd="bold" title="Gras (Ctrl+B)"><b>G</b></button>
+    <button data-cmd="italic" title="Italique (Ctrl+I)"><i>I</i></button>
+    <button data-cmd="underline" title="Souligné (Ctrl+U)"><u>S</u></button>
+    <button data-cmd="title">Titre</button>
+    <button data-cmd="insertUnorderedList">Liste</button>
+  </div>
+  <div class="grp">
+    <button data-cmd="undo" title="Ctrl+Z">Annuler</button>
+    <button data-cmd="redo" title="Ctrl+Y">Rétablir</button>
+  </div>
+  <div class="grp"><button id="paper" title="Changer le fond de la feuille">Feuille : Seyès</button></div>
+  <span class="sp"></span>
+  <button id="open" class="out">Ouvrir</button>
+  <button id="saveb" class="out">Enregistrer</button>
+  <button id="print" class="main">Imprimer / PDF</button>
+  <input type="file" id="file" accept=".html" hidden>
+</div>
+<div class="wrap">
+  <div class="scroll"><div id="doc" class="seyes" contenteditable="true" spellcheck="true" lang="fr"></div></div>
+  <aside class="panel" aria-label="Équation">
+    <h3>Écrire une équation</h3>
+    <textarea id="src" spellcheck="false" aria-label="Équation" placeholder="Tapez simplement : 1/2 m v^2"></textarea>
+    <div id="pv" aria-live="polite"></div>
+    <div class="row">
+      <button id="ins" class="main">Insérer</button>
+      <button id="del">Supprimer</button>
+      <label><input type="checkbox" id="blk"> Centrer sur sa ligne</label>
+    </div>
+    <div><h4>Structures</h4><div class="pal" id="p1"></div></div>
+    <div><h4>Lettres grecques et symboles</h4><div class="pal" id="p2"></div></div>
+    <div><h4>Exemples à essayer</h4><div class="pal chips" id="p3"></div></div>
+    <p class="hint">Tapez comme à l’oral : <b>a/b</b> donne une fraction, <b>x^2</b> une puissance, <b>x_1</b> un indice, <b>sqrt(x)</b> une racine. Les parenthèses regroupent : <b>(a+b)/(c+d)</b>. Entre guillemets, le texte reste droit : <b>"m/s"</b>. Alt + = place le curseur ici, Ctrl/Cmd + Entrée insère. Cliquez sur une équation du document pour la modifier.</p>
+  </aside>
+</div>
+<script>
+const GR={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',theta:'θ',kappa:'κ',lambda:'λ',mu:'μ',nu:'ν',xi:'ξ',pi:'π',rho:'ρ',sigma:'σ',tau:'τ',phi:'φ',chi:'χ',psi:'ψ',omega:'ω',Gamma:'Γ',Delta:'Δ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Omega:'Ω'};
+const MO={times:'×',cdot:'·',pm:'±',approx:'≈',partial:'∂',nabla:'∇',deg:'°',leq:'≤',geq:'≥',neq:'≠'};
+const OP={'-':'−','*':'·','+-':'±','<=':'≤','>=':'≥','!=':'≠','~=':'≈','->':'→','<-':'←','=>':'⇒'};
+const OV={vec:'→',bar:'‾',hat:'^',dot:'˙',tilde:'~'};
+const FN=['sin','cos','tan','ln','log','exp','min','max','arcsin','arccos','arctan'];
+const KN=new Set([...Object.keys(GR),...Object.keys(MO),...Object.keys(OV),...FN,'inf','sqrt','root','sum','prod','lim','int','oint']);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const mi=x=>`<mi>${x}</mi>`;
+
+function conv(src){
+  const t=src.match(/"[^"]*"|\d+(?:[.,]\d+)?|\p{L}+|<=|>=|!=|~=|->|<-|=>|\+-|\S/gu)||[];let i=0;
+  const seq=stop=>{let o='';while(i<t.length&&t[i]!==stop)o+=frac().ml;return o};
+  const grp=()=>{i++;const r='<mrow>'+seq(')')+'</mrow>';i++;return r};
+  const arg=()=>t[i]==='('?grp():atom().ml;
+  const sarg=()=>{if(t[i]==='(')return grp();let s='';if(t[i]==='-'||t[i]==='+')s=`<mo>${t[i++]==='-'?'−':'+'}</mo>`;const a=atom().ml;return s?`<mrow>${s}${a}</mrow>`:a};
+  function atom(){
+    const x=t[i++];if(x===undefined)return{ml:''};
+    if(x[0]==='"')return{ml:`<mtext>${esc(x.slice(1,-1))}</mtext>`};
+    if(/^\d/.test(x))return{ml:`<mn>${x}</mn>`};
+    if(x==='('){i--;const inn=grp();return{ml:`<mrow><mo>(</mo>${inn}<mo>)</mo></mrow>`,inn}}
+    if(/^\p{L}+$/u.test(x)){
+      if(GR[x])return{ml:mi(GR[x])};
+      if(x==='inf')return{ml:mi('∞')};
+      if(MO[x])return{ml:`<mo>${MO[x]}</mo>`};
+      if(FN.includes(x))return{ml:`<mi mathvariant="normal">${x}</mi>`};
+      if(x==='sqrt')return{ml:`<msqrt>${arg()}</msqrt>`};
+      if(x==='root'){const a=arg(),b=arg();return{ml:`<mroot>${b}${a}</mroot>`}}
+      if(OV[x])return{ml:`<mover accent="true">${arg()}<mo>${OV[x]}</mo></mover>`};
+      if(x==='sum'||x==='prod')return{ml:`<mo>${x==='sum'?'∑':'∏'}</mo>`,big:1};
+      if(x==='lim')return{ml:'<mi>lim</mi>',big:1};
+      if(x==='int'||x==='oint')return{ml:`<mo>${x==='int'?'∫':'∮'}</mo>`};
+      if(x.length>1){t.splice(i-1,1,...x);i--;return atom()}
+      return{ml:mi(x)};
+    }
+    return{ml:`<mo>${OP[x]||esc(x)}</mo>`};
+  }
+  function scripted(){
+    const a=(t[i]==='^'||t[i]==='_')?{ml:'<mrow></mrow>'}:atom();let sub='',sup='';
+    while(t[i]==='^'||t[i]==='_'){const k=t[i++],g=sarg();k==='^'?sup=g:sub=g}
+    if(!sub&&!sup)return a;const b=a.ml;
+    if(a.big)return{ml:sub&&sup?`<munderover>${b}${sub}${sup}</munderover>`:sub?`<munder>${b}${sub}</munder>`:`<mover>${b}${sup}</mover>`};
+    return{ml:sub&&sup?`<msubsup>${b}${sub}${sup}</msubsup>`:sub?`<msub>${b}${sub}</msub>`:`<msup>${b}${sup}</msup>`};
+  }
+  function frac(){
+    let a=scripted();
+    while(t[i]==='/'){i++;let b;const w=t[i]||'';
+      if(/^\p{L}{2,}$/u.test(w)&&!KN.has(w)){i++;b={ml:'<mrow>'+[...w].map(mi).join('')+'</mrow>'}}else b=scripted();
+      a={ml:`<mfrac>${a.inn||a.ml}${b.inn||b.ml}</mfrac>`}}
+    return a;
+  }
+  let out='';while(i<t.length)out+=seq();return out;
+}
+const render=(s,block)=>`<math xmlns="http://www.w3.org/1998/Math/MathML" display="${block?'block':'inline'}"><mrow>${conv(s)}</mrow></math>`;
+
+const $=id=>document.getElementById(id),doc=$('doc'),src=$('src'),pv=$('pv'),blk=$('blk'),del=$('del');
+let saved=null,editing=null;
+function preview(){
+  if(!src.value.trim()){pv.className='err';pv.textContent='L’aperçu de votre équation apparaît ici';return}
+  try{pv.className='';pv.innerHTML=render(src.value,false)}catch(e){pv.className='err';pv.textContent='Équation incomplète'}}
+src.addEventListener('input',preview);
+
+function eqNode(s,block){
+  const sp=document.createElement('span');sp.className='eq'+(block?' blk':'');sp.contentEditable='false';
+  sp.dataset.src=s;sp.innerHTML=render(s,block);return sp}
+function stopEdit(){if(editing)editing.classList.remove('on');editing=null;del.style.display='none';$('ins').textContent='Insérer'}
+
+function insert(){
+  if(!src.value.trim())return;
+  if(editing){
+    editing.dataset.src=src.value;editing.classList.toggle('blk',blk.checked);
+    editing.innerHTML=render(src.value,blk.checked);stopEdit();
+  }else{
+    const sp=eqNode(src.value,blk.checked);doc.focus();
+    const sel=getSelection();let r=saved;
+    if(!r||!doc.contains(r.commonAncestorContainer)){r=document.createRange();r.selectNodeContents(doc);r.collapse(false)}
+    sel.removeAllRanges();sel.addRange(r);r.deleteContents();r.insertNode(sp);
+    const sp2=document.createTextNode('\u00A0');sp.after(sp2);
+    r=document.createRange();r.setStartAfter(sp2);r.collapse(true);sel.removeAllRanges();sel.addRange(r);saved=r.cloneRange();
+  }
+  src.value='';preview();store();doc.focus()}
+$('ins').onclick=insert;
+del.onclick=()=>{if(editing){editing.remove();stopEdit();src.value='';preview();store()}};
+src.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();insert()}});
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&doc.contains(s.anchorNode))saved=s.getRangeAt(0).cloneRange()});
+doc.addEventListener('click',e=>{
+  const q=e.target.closest('.eq');if(!q)return;stopEdit();editing=q;q.classList.add('on');
+  src.value=q.dataset.src;blk.checked=q.classList.contains('blk');del.style.display='inline-block';$('ins').textContent='Modifier';preview();src.focus()});
+document.addEventListener('keydown',e=>{if(e.altKey&&(e.code==='Equal'||e.key==='='||e.key==='≠')){e.preventDefault();src.focus()}});
+
+function put(s){
+  const p=s.indexOf('|'),txt=s.replace('|',''),a=src.selectionStart;
+  src.setRangeText(txt,a,src.selectionEnd,'end');const pos=a+(p<0?txt.length:p);
+  src.focus();src.setSelectionRange(pos,pos);preview()}
+const mk=(el,label,snip,title)=>{const b=document.createElement('button');b.textContent=label;b.title=title;b.onmousedown=e=>e.preventDefault();b.onclick=()=>put(snip);el.appendChild(b)};
+[['a/b','(|)/()','Fraction'],['√','sqrt(|)','Racine'],['x²','^(|)','Puissance'],['xᵢ','_(|)','Indice'],['Σ','sum_(i=1)^(n) |','Somme'],['∫','int_(a)^(b) | dx','Intégrale'],['lim','lim_(x->0) |','Limite'],['v⃗','vec(|)','Vecteur'],['sin','sin(|)','Sinus'],['m/s','"|"','Unité ou texte droit']].forEach(a=>mk($('p1'),a[0],a[1],a[2]));
+['alpha','beta','gamma','delta','epsilon','theta','lambda','mu','pi','rho','sigma','tau','phi','omega','Delta','Omega'].forEach(n=>mk($('p2'),GR[n],n+' ',n));
+[['±','+-'],['×','times '],['·','*'],['≤','<='],['≥','>='],['≠','!='],['≈','~='],['→','->'],['∞','inf '],['°','deg '],['∂','partial '],['∇','nabla ']].forEach(a=>mk($('p2'),a[0],a[1],'Tapez : '+a[1].trim()));
+['1/2 m v^2','(-b +- sqrt(b^2-4ac))/(2a)','sum_(i=1)^n i','int_0^1 x^2 dx','vec(F) = m vec(a)','d/dt'].forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onmousedown=e=>e.preventDefault();b.onclick=()=>{src.value=s;preview();src.focus()};$('p3').appendChild(b)});
+
+document.querySelectorAll('[data-cmd]').forEach(b=>{
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{const c=b.dataset.cmd;doc.focus();
+    if(c==='title'){const on=document.queryCommandValue('formatBlock').toLowerCase()==='h2';document.execCommand('formatBlock',false,on?'p':'h2')}
+    else document.execCommand(c,false,null);store()}});
+
+function store(){try{localStorage.setItem('mathediteur2',doc.innerHTML)}catch(e){}}
+doc.addEventListener('input',store);
+$('paper').onclick=()=>{const on=doc.classList.toggle('seyes');$('paper').textContent='Feuille : '+(on?'Seyès':'blanche');try{localStorage.setItem('mathpaper',on?'1':'0')}catch(e){}};
+$('print').onclick=()=>{stopEdit();window.print()};
+$('saveb').onclick=()=>{
+  const css=document.querySelector('style').textContent;
+  const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Document</title><style>${css}</style></head><body><div class="scroll"><div id="doc" class="${doc.className}">${doc.innerHTML}</div></div></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='document-math.html';a.click();URL.revokeObjectURL(a.href)};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{const d=new DOMParser().parseFromString(r.result,'text/html').getElementById('doc');
+    if(d){doc.innerHTML=d.innerHTML;store()}else alert('Ce fichier n’a pas été créé avec MathÉditeur.')};
+  r.readAsText(f);e.target.value=''};
+
+let start='',pp='1';try{start=localStorage.getItem('mathediteur2')||'';pp=localStorage.getItem('mathpaper')||'1'}catch(e){}
+if(pp==='0'){doc.classList.remove('seyes');$('paper').textContent='Feuille : blanche'}
+if(start)doc.innerHTML=start;
+else{doc.innerHTML='<h2>Contrôle de physique</h2><p>Écrivez votre texte ici. Pour une équation, tapez-la dans le panneau de droite puis cliquez sur Insérer. Exemple : l’énergie cinétique vaut </p>';
+  doc.querySelector('p').append(eqNode('E_c = 1/2 m v^2',false),document.createTextNode('.'))}
+preview();
+</script>
+<script src="features.js"></script>
+</body>
+</html>
