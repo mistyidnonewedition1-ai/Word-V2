@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MathÉditeur</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div id="exam-banner" class="exam-banner">MODE EXAMEN — <span id="exam-timer">00:00</span></div>
+
+  <div class="top">
+    <span class="brand">MathÉditeur</span>
+    <div class="file-menu">
+      <button id="btn-new" title="Nouveau (Ctrl+N)">Nouveau</button>
+      <button id="btn-open" title="Ouvrir (Ctrl+O)">Ouvrir</button>
+      <button id="btn-save" title="Enregistrer (Ctrl+S)">Enregistrer</button>
+      <button id="btn-saveas" class="out">Enregistrer sous…</button>
+      <button id="btn-pdf" class="main" title="Exporter en PDF">PDF</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="on" data-ribbon="home">Accueil</button>
+      <button data-ribbon="insert">Insertion</button>
+      <button data-ribbon="tools">Outils</button>
+      <button data-ribbon="view">Affichage</button>
+    </div>
+    <span class="sp"></span>
+    <button id="btn-help" title="Aide (F1)">?</button>
+    <button id="btn-settings" title="Paramètres">⚙</button>
+  </div>
+
+  <div id="ribbon-home" class="ribbon on">
+    <div class="rgrp">
+      <div class="row">
+        <button id="btn-undo" title="Annuler (Ctrl+Z)" disabled>↶</button>
+        <button id="btn-redo" title="Rétablir (Ctrl+Y)" disabled>↷</button>
+      </div>
+      <div class="label">Historique</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <button data-cmd="bold" title="Gras (Ctrl+B)"><b>G</b></button>
+        <button data-cmd="italic" title="Italique (Ctrl+I)"><i>I</i></button>
+        <button data-cmd="underline" title="Souligné (Ctrl+U)"><u>S</u></button>
+        <button data-cmd="title" title="Titre">Titre</button>
+        <button data-cmd="insertUnorderedList" title="Liste">Liste</button>
+      </div>
+      <div class="label">Police</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <select id="font-family" title="Police">
+          <option value="Cambria, Georgia, serif">Cambria</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="'Segoe UI', sans-serif">Segoe UI</option>
+          <option value="Arial, sans-serif">Arial</option>
+          <option value="'Comic Sans MS', cursive">Comic Sans (dyslexie)</option>
+          <option value="OpenDyslexic, Arial, sans-serif">OpenDyslexic</option>
+        </select>
+        <select id="font-size" title="Taille">
+          <option>8</option><option>10</option><option>12</option><option selected>16</option>
+          <option>18</option><option>20</option><option>24</option><option>28</option>
+          <option>32</option><option>36</option><option>48</option><option>72</option>
+        </select>
+        <button id="font-dec" title="A−">A−</button>
+        <button id="font-inc" title="A+">A+</button>
+      </div>
+      <div class="label">Taille</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <button data-align="left" title="Aligner à gauche">⬅</button>
+        <button data-align="center" title="Centrer">⬌</button>
+        <button data-align="right" title="Aligner à droite">➡</button>
+        <input type="color" id="ink-color" value="#e7eaf3" title="Couleur du texte">
+        <input type="color" id="hl-color" value="#f2d16b" title="Surlignage">
+        <button id="btn-hl" title="Surligner">🖍</button>
+      </div>
+      <div class="label">Paragraphe</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <select id="paper-type">
+          <option value="seyes">Seyès</option>
+          <option value="grid-small">Petits carreaux</option>
+          <option value="grid-large">Grands carreaux</option>
+          <option value="lined">Lignée</option>
+          <option value="blank">Blanche</option>
+        </select>
+      </div>
+      <div class="label">Feuille</div>
+    </div>
+  </div>
+
+  <div id="ribbon-insert" class="ribbon">
+    <div class="rgrp">
+      <div class="row">
+        <button id="ins-eq" class="main">Équation</button>
+        <button id="ins-table">Tableau</button>
+        <button id="ins-chart">Graphique</button>
+        <button id="ins-syn">Synoptique</button>
+        <button id="ins-img">Image…</button>
+      </div>
+      <div class="label">Insérer</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <button data-tpl="cr">Compte rendu TP</button>
+        <button data-tpl="ft">Fiche technique</button>
+        <button data-tpl="fs">Feuille de service</button>
+        <button data-tpl="devis">Devis</button>
+      </div>
+      <div class="label">Modèles</div>
+    </div>
+  </div>
+
+  <div id="ribbon-tools" class="ribbon">
+    <div class="rgrp">
+      <div class="row">
+        <button id="btn-calc" class="main">Calculatrice</button>
+        <button id="btn-db-sheet">Fiche dB</button>
+        <button id="btn-exam">Mode examen</button>
+      </div>
+      <div class="label">Utilitaires</div>
+    </div>
+    <div class="rgrp">
+      <div class="row"><input id="tool-search" type="text" placeholder="Rechercher un calcul…" style="width:220px"></div>
+      <div class="label">Recherche outils</div>
+    </div>
+  </div>
+
+  <div id="ribbon-view" class="ribbon">
+    <div class="rgrp">
+      <div class="row">
+        <button id="zoom-out">−</button>
+        <span id="zoom-label">100 %</span>
+        <button id="zoom-in">+</button>
+        <button id="zoom-reset">100 %</button>
+      </div>
+      <div class="label">Zoom</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <button id="toggle-panel">Panneau latéral</button>
+        <select id="theme-select">
+          <option value="dark">Sombre</option>
+          <option value="light">Clair</option>
+          <option value="high">Contraste élevé</option>
+          <option value="sepia">Sépia</option>
+          <option value="system">Système</option>
+        </select>
+      </div>
+      <div class="label">Affichage</div>
+    </div>
+  </div>
+
+  <div class="wrap" id="wrap">
+    <div class="scroll"><div id="doc" class="seyes" contenteditable="true" spellcheck="true" lang="fr"></div></div>
+    <aside class="panel" id="panel">
+      <div class="ptabs">
+        <button class="on" data-ptab="eq">Équation</button>
+        <button data-ptab="tb">Tableau</button>
+        <button data-ptab="ch">Graphique</button>
+        <button data-ptab="sy">Synoptique</button>
+        <button data-ptab="ou">Outils</button>
+      </div>
+      <div id="ptab-eq" class="ptab on">
+        <h3>Écrire une équation</h3>
+        <textarea id="src" spellcheck="false" placeholder="Tapez simplement : 1/2 m v^2"></textarea>
+        <div id="pv"></div>
+        <div class="row">
+          <button id="ins" class="main">Insérer</button>
+          <button id="del" class="danger" style="display:none">Supprimer</button>
+          <label><input type="checkbox" id="blk"> Centrer</label>
+        </div>
+        <div><h4>Structures</h4><div class="pal" id="p1"></div></div>
+        <div><h4>Symboles</h4><div class="pal" id="p2"></div></div>
+        <p class="hint">a/b = fraction, x^2 = puissance, sqrt(x) = racine. Alt+= focus, Ctrl+Entrée insère.</p>
+      </div>
+      <div id="ptab-tb" class="ptab">
+        <h3>Tableau</h3>
+        <div class="row">
+          <label class="lb">Lignes <input id="tr" type="number" min="2" max="30" value="4"></label>
+          <label class="lb">Colonnes <input id="tcn" type="number" min="1" max="10" value="3"></label>
+        </div>
+        <button class="main" id="tins">Insérer un tableau</button>
+        <div><h4>Modèles</h4><div class="pal" id="tm"></div></div>
+        <div><h4>Modifier</h4><div class="pal" id="to"></div></div>
+      </div>
+      <div id="ptab-ch" class="ptab">
+        <h3>Graphique</h3>
+        <select id="ct">
+          <option value="bar">Barres</option>
+          <option value="stack">Empilées</option>
+          <option value="line">Courbe</option>
+          <option value="area">Aires</option>
+          <option value="scatter">Nuage</option>
+          <option value="pie">Camembert</option>
+          <option value="donut">Anneau</option>
+          <option value="func">Fonction y=f(x)</option>
+        </select>
+        <input type="text" id="cti" placeholder="Titre">
+        <div class="row">
+          <input type="text" id="cxl" placeholder="Axe X" style="flex:1">
+          <input type="text" id="cyl" placeholder="Axe Y" style="flex:1">
+        </div>
+        <textarea id="cd" style="height:100px" placeholder="Catégorie;Série&#10;A;10"></textarea>
+        <div class="row" id="cfn">
+          <label class="lb">x min <input type="number" id="cx0" value="0"></label>
+          <label class="lb">x max <input type="number" id="cx1" value="10"></label>
+          <label><input type="checkbox" id="clg"> log X</label>
+        </div>
+        <div id="cpv"></div>
+        <div class="row">
+          <button class="main" id="cins">Insérer</button>
+          <button id="cdel" class="danger" style="display:none">Supprimer</button>
+        </div>
+      </div>
+      <div id="ptab-sy" class="ptab">
+        <h3>Synoptique</h3>
+        <textarea id="sd" style="height:120px" placeholder="(Micro) -XLR-> Console -> (Enceintes)"></textarea>
+        <label><input type="checkbox" id="sv"> Vertical</label>
+        <div id="spv"></div>
+        <div class="row">
+          <button class="main" id="sins">Insérer</button>
+          <button id="sdel" class="danger" style="display:none">Supprimer</button>
+        </div>
+      </div>
+      <div id="ptab-ou" class="ptab">
+        <h3>Calculs audiovisuel</h3>
+        <div id="cl"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="status">
+    <span id="st-words">0 mots</span>
+    <span id="st-page">Page 1</span>
+    <span id="st-zoom">Zoom 100 %</span>
+    <span id="st-save" class="ok">Enregistré</span>
+    <span class="sp"></span>
+    <span id="st-path">Document sans titre</span>
+  </div>
+
+  <!-- Calculatrice -->
+  <div id="calc-win">
+    <div class="ch"><strong>Calculatrice</strong><span class="sp"></span><span id="calc-mode">DEG</span><button id="calc-close">✕</button></div>
+    <div class="cdisp" id="calc-disp">0</div>
+    <div class="ckeys" id="calc-keys"></div>
+    <div class="row" style="padding:8px">
+      <button id="calc-copy" class="out">Copier</button>
+      <button id="calc-insert" class="main">Insérer</button>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-bg" id="modal-settings">
+    <div class="modal">
+      <h2>Paramètres</h2>
+      <label class="field">Méthode d'équations
+        <select id="set-eq-mode"><option value="natural">Naturelle (a/b)</option><option value="latex">LaTeX</option><option value="buttons">Boutons seulement</option></select>
+      </label>
+      <label class="field">Thème
+        <select id="set-theme"><option value="dark">Sombre</option><option value="light">Clair</option><option value="high">Contraste élevé</option><option value="sepia">Sépia</option><option value="system">Système</option></select>
+      </label>
+      <label class="field">Sauvegarde auto (secondes)
+        <input id="set-autosave" type="number" min="5" max="300" value="30">
+      </label>
+      <label class="field">Séparateur décimal
+        <select id="set-decimal"><option value=",">Virgule</option><option value=".">Point</option></select>
+      </label>
+      <label class="field">Calculatrice — angles
+        <select id="set-angle"><option value="DEG">Degrés</option><option value="RAD">Radians</option><option value="GRAD">Grades</option></select>
+      </label>
+      <div class="actions">
+        <button id="set-reset" class="out">Réinitialiser</button>
+        <button id="set-close" class="main">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-help">
+    <div class="modal">
+      <h2>Aide MathÉditeur V2</h2>
+      <p class="hint">Démarrage rapide : écrivez sur la feuille, Alt+= pour une équation, ruban Insertion pour tableaux / graphiques / images.</p>
+      <p class="hint">Équations : <b>a/b</b>, <b>x^2</b>, <b>sqrt(x)</b>, <b>sum_(i=1)^n i</b>.</p>
+      <p class="hint">Raccourcis : Ctrl+S enregistrer, Ctrl+Z/Y annuler/rétablir, Ctrl+N nouveau, F1 aide.</p>
+      <p class="hint">Calculatrice : boutons dB (10·log / 20·log), Ans, DEG/RAD/GRAD.</p>
+      <p class="hint" id="help-version">Version …</p>
+      <div class="actions"><button id="help-close" class="main">Fermer</button></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-db">
+    <div class="modal">
+      <h2>Les dB et leurs références</h2>
+      <p class="hint">dBu = 20·log(U / 0,775) — dBV = 20·log(U / 1) — dB SPL = 20·log(p / 20 μPa)</p>
+      <p class="hint">dBu = dBV + 2,21 — somme = 10·log(Σ 10^(L/10))</p>
+      <p class="hint">EBU R68 : 0 dBFS = +18 dBu — SMPTE : −20 dBFS = +4 dBu — EBU R128 : −23 LUFS</p>
+      <table style="width:100%;font-size:13px;border-collapse:collapse">
+        <tr><th align="left">Unité</th><th align="left">Réf. 0 dB</th></tr>
+        <tr><td>dBu</td><td>0,775 V</td></tr>
+        <tr><td>dBV</td><td>1 V</td></tr>
+        <tr><td>dBm</td><td>1 mW</td></tr>
+        <tr><td>dBFS</td><td>Pleine échelle</td></tr>
+        <tr><td>LUFS</td><td>Sonie moyenne</td></tr>
+      </table>
+      <div class="actions"><button id="db-close" class="main">Fermer</button></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-exam">
+    <div class="modal">
+      <h2>Mode examen</h2>
+      <p class="hint">Verrouille l'interface (plein écran), coupe le correcteur, vide les mémoires calculatrice. Sortie uniquement avec le code.</p>
+      <label class="field">Code d'activation / sortie<input id="exam-code" type="password" placeholder="Code"></label>
+      <label class="field">Durée (minutes)<input id="exam-mins" type="number" min="1" value="60"></label>
+      <div class="actions">
+        <button id="exam-cancel" class="out">Annuler</button>
+        <button id="exam-start" class="main">Activer</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file-img" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" hidden>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

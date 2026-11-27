@@ -1,21 +1,35 @@
-# MathÉditeur – application de bureau (Windows et Mac)
+# MathÉditeur V2 — guide rapide
 
-## Option 1 : sur votre ordinateur
-1. Installez Node.js (https://nodejs.org, version LTS).
-2. Dans ce dossier, ouvrez un terminal et tapez :
-   - `npm install`
-   - `npm start`  → lance l'application pour tester
-   - `npm run dist:win`  → crée l'installateur .exe (à faire sur Windows)
-   - `npm run dist:mac`  → crée le .dmg (à faire sur Mac)
-   Les fichiers sortent dans le dossier `dist/`.
+## Lancer en développement
 
-## Option 2 : sans rien installer (GitHub)
-1. Créez un dépôt GitHub et envoyez-y ce dossier.
-2. Onglet « Actions » → « Build MathÉditeur » → « Run workflow ».
-3. Au bout de quelques minutes, téléchargez le .exe et le .dmg dans « Artifacts ».
+1. Installez Node.js LTS et Rust (`rustup`).
+2. Windows : installez « Visual Studio Build Tools » avec la charge C++.
+3. Dans ce dossier :
 
-## Premier lancement
-- Windows : si SmartScreen s'affiche, cliquez « Informations complémentaires » puis « Exécuter quand même ».
-- Mac : clic droit sur l'app → « Ouvrir » (l'app n'est pas signée Apple).
+```text
+npm install
+npm run tauri:dev
+```
 
-Votre travail est mémorisé automatiquement. Utilisez Fichier → Enregistrer pour en garder une copie .html.
+## Créer l’installateur
+
+```text
+npm run tauri:build
+```
+
+- Windows : `.exe` (NSIS) dans `src-tauri/target/release/bundle/nsis/`
+- Mac : `.dmg` dans `src-tauri/target/release/bundle/dmg/`
+
+## GitHub Actions
+
+Onglet Actions → « Build MathÉditeur V2 » → Run workflow.  
+Téléchargez les artefacts Windows et Mac.
+
+## Fichiers
+
+- `.mathed` : document natif V2 (double-clic pour ouvrir)
+- Les anciens `.html` de la V1 restent importables (Fichier → Ouvrir)
+
+## Mac non signé
+
+Clic droit → Ouvrir la première fois (pas de compte Apple Developer).
