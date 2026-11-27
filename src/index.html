@@ -16,7 +16,16 @@
       <button id="btn-open" title="Ouvrir (Ctrl+O)">Ouvrir</button>
       <button id="btn-save" title="Enregistrer (Ctrl+S)">Enregistrer</button>
       <button id="btn-saveas" class="out">Enregistrer sous…</button>
-      <button id="btn-pdf" class="main" title="Exporter en PDF">PDF</button>
+      <div class="export-wrap">
+        <button id="btn-pdf" class="main" title="Exporter (PDF fidèle à l’écran)">Exporter ▾</button>
+        <div id="export-menu" class="export-menu" hidden>
+          <button data-export="pdf">PDF — identique à l’écran</button>
+          <button data-export="docx">Word (.docx)</button>
+          <button data-export="html">HTML (ouvrible dans Word)</button>
+          <button data-export="png">Image PNG</button>
+          <button data-export="rtf">RTF (WordPad / Word)</button>
+        </div>
+      </div>
     </div>
     <div class="tabs" role="tablist">
       <button class="on" data-ribbon="home">Accueil</button>
@@ -306,6 +315,7 @@
       <p class="hint">Équations : <b>a/b</b>, <b>x^2</b>, <b>sqrt(x)</b>, <b>sum_(i=1)^n i</b>.</p>
       <p class="hint">Raccourcis : Ctrl+S enregistrer, Ctrl+Z/Y annuler/rétablir, Ctrl+N nouveau, F1 aide, Ctrl+Maj+D dictée.</p>
       <p class="hint">Glissez-déposez des images ou du texte dans la feuille ; déplacez une image en la faisant glisser.</p>
+      <p class="hint">Exporter ▾ : PDF/PNG identiques à l’écran ; aussi DOCX, HTML et RTF pour Word et autres logiciels.</p>
       <p class="hint">Calculatrice : boutons dB (10·log / 20·log), Ans, DEG/RAD/GRAD.</p>
       <p class="hint" id="help-version">Version …</p>
       <div class="actions"><button id="help-close" class="main">Fermer</button></div>

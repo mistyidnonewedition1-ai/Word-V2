@@ -73,6 +73,26 @@ fn export_pdf(payload: PdfPayload) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn write_binary_file(path: String, data_base64: String) -> Result<(), String> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let bytes = STANDARD
+        .decode(data_base64.trim())
+        .map_err(|e| format!("Base64 invalide : {e}"))?;
+    if let Some(parent) = PathBuf::from(&path).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    if let Some(parent) = PathBuf::from(&path).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    std::fs::write(&path, contents).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn app_version() -> String {
     env!("CARGO_PKG_VERSION").into()
 }
@@ -102,6 +122,8 @@ pub fn run() {
             document_load,
             document_new,
             export_pdf,
+            write_binary_file,
+            write_text_file,
             app_version,
             autosave_path,
         ])

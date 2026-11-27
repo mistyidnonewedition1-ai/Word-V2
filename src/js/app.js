@@ -2,6 +2,14 @@ import { render, GR, esc } from './equations.js';
 import { chartSVG, synSVG, num } from './charts.js';
 import { UndoStack } from './undo.js';
 import { PreciseDictation, isDictationAvailable } from './dictation.js';
+import {
+  buildPdfBytes,
+  buildPngBytes,
+  buildHtmlString,
+  buildRtfString,
+  buildDocxBlob,
+  EXPORT_FORMATS,
+} from './export.js';
 
 const $ = (id) => document.getElementById(id);
 const doc = $('doc');
@@ -421,23 +429,96 @@ async function openDoc() {
   markSaved();
 }
 
-async function exportPdf() {
-  const text = doc.innerText || '';
-  if (!isTauri()) {
-    alert('Export PDF disponible dans l’application bureau.');
+function bytesToBase64(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let s = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < u8.length; i += chunk) {
+    s += String.fromCharCode(...u8.subarray(i, i + chunk));
+  }
+  return btoa(s);
+}
+
+async function blobToUint8(blob) {
+  const buf = await blob.arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+async function saveExportBytes(path, bytes) {
+  if (isTauri()) {
+    await invoke('write_binary_file', {
+      path,
+      dataBase64: bytesToBase64(bytes),
+    });
     return;
   }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes]));
+  a.download = path.split(/[/\\]/).pop() || 'export.bin';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function saveExportText(path, text, mime = 'text/plain') {
+  if (isTauri()) {
+    await invoke('write_text_file', { path, contents: text });
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = path.split(/[/\\]/).pop() || 'export.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function pickExportPath(fmt) {
+  const def = `document.${fmt.ext}`;
+  if (!isTauri()) return def;
   const { save } = window.__TAURI__.dialog;
-  const path = await save({
-    defaultPath: 'document.pdf',
-    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  return save({
+    defaultPath: def,
+    filters: [{ name: fmt.label, extensions: [fmt.ext] }],
   });
-  if (!path) return;
-  await invoke('export_pdf', {
-    payload: { path, title: 'MathÉditeur', text },
-  });
-  markSaved();
-  $('st-save').textContent = 'PDF exporté';
+}
+
+async function exportAs(formatId) {
+  const fmt = EXPORT_FORMATS.find((f) => f.id === formatId) || EXPORT_FORMATS[0];
+  $('export-menu').hidden = true;
+  $('st-save').textContent = `Export ${fmt.ext.toUpperCase()}…`;
+  $('st-save').classList.remove('ok');
+  try {
+    const path = await pickExportPath(fmt);
+    if (!path) {
+      $('st-save').textContent = state.dirty ? 'Non enregistré' : 'Enregistré';
+      return;
+    }
+    if (fmt.id === 'pdf') {
+      const buf = await buildPdfBytes(doc);
+      await saveExportBytes(path, new Uint8Array(buf));
+    } else if (fmt.id === 'png') {
+      const bytes = await buildPngBytes(doc);
+      await saveExportBytes(path, bytes);
+    } else if (fmt.id === 'docx') {
+      const blob = await buildDocxBlob(doc);
+      await saveExportBytes(path, await blobToUint8(blob));
+    } else if (fmt.id === 'html') {
+      await saveExportText(path, buildHtmlString(doc, 'Document MathÉditeur'), 'text/html');
+    } else if (fmt.id === 'rtf') {
+      await saveExportText(path, buildRtfString(doc), 'application/rtf');
+    }
+    markSaved();
+    $('st-save').textContent = `Exporté (.${fmt.ext})`;
+    $('st-save').classList.add('ok');
+  } catch (e) {
+    console.error(e);
+    alert(`Échec de l’export : ${e?.message || e}`);
+    $('st-save').textContent = 'Erreur export';
+  }
+}
+
+function toggleExportMenu() {
+  const m = $('export-menu');
+  m.hidden = !m.hidden;
 }
 
 function newDoc() {
@@ -987,7 +1068,16 @@ function wire() {
   $('btn-open').onclick = openDoc;
   $('btn-save').onclick = save;
   $('btn-saveas').onclick = saveAs;
-  $('btn-pdf').onclick = exportPdf;
+  $('btn-pdf').onclick = (e) => {
+    e.stopPropagation();
+    toggleExportMenu();
+  };
+  document.querySelectorAll('#export-menu [data-export]').forEach((b) => {
+    b.onclick = () => exportAs(b.dataset.export);
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.export-wrap')) $('export-menu').hidden = true;
+  });
   $('btn-settings').onclick = () => $('modal-settings').classList.add('on');
   $('set-close').onclick = () => $('modal-settings').classList.remove('on');
   $('btn-help').onclick = async () => {
