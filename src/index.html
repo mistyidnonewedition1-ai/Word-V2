@@ -87,8 +87,15 @@
           <option value="lined">Lignée</option>
           <option value="blank">Blanche</option>
         </select>
+        <button id="btn-page-white" class="out" title="Page blanche (lisible même en thème sombre)">Page blanche</button>
       </div>
       <div class="label">Feuille</div>
+    </div>
+    <div class="rgrp">
+      <div class="row">
+        <button id="btn-dict" class="main" title="Dictée IA précise (français)">🎤 Dicter</button>
+      </div>
+      <div class="label">Dictée</div>
     </div>
   </div>
 
@@ -149,13 +156,23 @@
           <option value="sepia">Sépia</option>
           <option value="system">Système</option>
         </select>
+        <label title="Force une page blanche quel que soit le thème" style="display:flex;gap:6px;align-items:center;font-size:13px">
+          <input type="checkbox" id="chk-page-white"> Page blanche
+        </label>
       </div>
       <div class="label">Affichage</div>
     </div>
   </div>
 
+  <div id="dict-bar" class="dict-bar" aria-live="polite">
+    <span class="pulse" aria-hidden="true"></span>
+    <strong>Dictée</strong>
+    <span id="dict-interim" class="interim">Écoute…</span>
+    <button id="dict-stop" class="out">Arrêter</button>
+  </div>
+
   <div class="wrap" id="wrap">
-    <div class="scroll"><div id="doc" class="seyes" contenteditable="true" spellcheck="true" lang="fr"></div></div>
+    <div class="scroll" id="scroll"><div id="doc" class="seyes" contenteditable="true" spellcheck="true" lang="fr"></div></div>
     <aside class="panel" id="panel">
       <div class="ptabs">
         <button class="on" data-ptab="eq">Équation</button>
@@ -263,6 +280,9 @@
       <label class="field">Thème
         <select id="set-theme"><option value="dark">Sombre</option><option value="light">Clair</option><option value="high">Contraste élevé</option><option value="sepia">Sépia</option><option value="system">Système</option></select>
       </label>
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <input type="checkbox" id="set-page-white"> Page blanche (même en thème sombre)
+      </label>
       <label class="field">Sauvegarde auto (secondes)
         <input id="set-autosave" type="number" min="5" max="300" value="30">
       </label>
@@ -284,7 +304,8 @@
       <h2>Aide MathÉditeur V2</h2>
       <p class="hint">Démarrage rapide : écrivez sur la feuille, Alt+= pour une équation, ruban Insertion pour tableaux / graphiques / images.</p>
       <p class="hint">Équations : <b>a/b</b>, <b>x^2</b>, <b>sqrt(x)</b>, <b>sum_(i=1)^n i</b>.</p>
-      <p class="hint">Raccourcis : Ctrl+S enregistrer, Ctrl+Z/Y annuler/rétablir, Ctrl+N nouveau, F1 aide.</p>
+      <p class="hint">Raccourcis : Ctrl+S enregistrer, Ctrl+Z/Y annuler/rétablir, Ctrl+N nouveau, F1 aide, Ctrl+Maj+D dictée.</p>
+      <p class="hint">Glissez-déposez des images ou du texte dans la feuille ; déplacez une image en la faisant glisser.</p>
       <p class="hint">Calculatrice : boutons dB (10·log / 20·log), Ans, DEG/RAD/GRAD.</p>
       <p class="hint" id="help-version">Version …</p>
       <div class="actions"><button id="help-close" class="main">Fermer</button></div>

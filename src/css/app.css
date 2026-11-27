@@ -20,20 +20,21 @@
 
 html[data-theme="light"] {
   color-scheme: light;
-  --desk: #d8dee8;
-  --bar: #f4f6fb;
-  --paper: #fffef8;
+  --desk: #cfd6e4;
+  --bar: #f7f9fd;
+  --paper: #ffffff;
   --field: #ffffff;
   --ink: #1a2030;
   --soft: #5a6578;
   --line: #c5cedd;
-  --acc: #3b5bdb;
+  --acc: #2f5ae0;
   --accbg: #e8eefc;
   --grid: #c5d0ef;
   --vgrid: #dde3f2;
   --margin: #c45c6a;
   --ribbon: #eef2fa;
   --status: #e8edf6;
+  --danger: #c62828;
 }
 
 html[data-theme="high"] {
@@ -217,6 +218,25 @@ button.danger { color: var(--danger); }
   background-position: 0 calc(var(--paper-line) * 0.72);
 }
 #doc.blank { background-image: none; }
+
+/* Page blanche même en thème sombre (texte sombre lisible) */
+#doc.page-white {
+  background-color: #ffffff !important;
+  color: #1a2030;
+  --ink: #1a2030;
+  --soft: #5a6578;
+  --acc: #3b5bdb;
+  --accbg: #e8eefc;
+  --grid: #c5d0ef;
+  --vgrid: #dde3f2;
+  --margin: #c45c6a;
+  --paper: #ffffff;
+}
+#doc.page-white h2 { color: #3b5bdb; }
+#doc.page-white th { background: #e8eefc; color: #3b5bdb; }
+#doc.page-white td, #doc.page-white th { border-color: #9aafd8; }
+#doc.page-white .img-wrap figcaption { color: #5a6578; }
+
 #doc h2 { font-size: 1.6em; line-height: calc(var(--paper-line) * 2); margin: 0; color: var(--acc); }
 #doc p, #doc ul { margin: 0; }
 #doc table { border-collapse: collapse; width: 100%; margin: 8px 0; table-layout: fixed; }
@@ -228,9 +248,54 @@ button.danger { color: var(--danger); }
 math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", serif; font-size: 1.2em; }
 .cht { margin: 8px 0; text-align: center; cursor: pointer; border-radius: 6px; }
 .cht:hover, .cht.on { box-shadow: 0 0 0 1px var(--acc); }
-.img-wrap { display: inline-block; max-width: 100%; margin: 8px 0; text-align: center; cursor: pointer; }
-.img-wrap img { max-width: 100%; height: auto; }
+.img-wrap {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  text-align: center;
+  cursor: grab;
+  position: relative;
+  user-select: none;
+}
+.img-wrap:active { cursor: grabbing; }
+.img-wrap img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
 .img-wrap figcaption { font-size: 13px; color: var(--soft); margin-top: 4px; }
+.img-wrap .resize-h {
+  position: absolute; right: 4px; bottom: 28px; width: 14px; height: 14px;
+  background: var(--acc); border-radius: 3px; cursor: nwse-resize; opacity: 0.85;
+}
+.img-wrap.dragging, .cht.dragging, .eq.dragging, table.dragging {
+  opacity: 0.45; outline: 2px dashed var(--acc);
+}
+.drop-caret {
+  outline: 2px solid var(--acc) !important;
+  outline-offset: 2px;
+}
+.scroll.drop-active {
+  box-shadow: inset 0 0 0 2px var(--acc);
+}
+
+.dict-bar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: #1b3a2a;
+  border-bottom: 1px solid #2e6b4a;
+  color: #d7ffe8;
+  font-size: 13px;
+}
+.dict-bar.on { display: flex; }
+.dict-bar .pulse {
+  width: 10px; height: 10px; border-radius: 50%; background: #ff5a5a;
+  animation: dictPulse 1s ease-in-out infinite;
+}
+@keyframes dictPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+.dict-bar .interim { color: #9ad4b5; font-style: italic; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.dict-on { background: #2e6b4a !important; color: #fff !important; }
 
 .panel {
   background: var(--bar);

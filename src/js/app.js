@@ -1,6 +1,7 @@
 import { render, GR, esc } from './equations.js';
 import { chartSVG, synSVG, num } from './charts.js';
 import { UndoStack } from './undo.js';
+import { PreciseDictation, isDictationAvailable } from './dictation.js';
 
 const $ = (id) => document.getElementById(id);
 const doc = $('doc');
@@ -13,6 +14,7 @@ const state = {
   zoom: 1,
   paper: 'seyes',
   theme: 'dark',
+  pageWhite: false,
   angle: 'DEG',
   ans: 0,
   mem: 0,
@@ -45,8 +47,25 @@ function applyTheme(t) {
 
 function applyPaper(p) {
   state.paper = p;
-  doc.className = p === 'seyes' ? 'seyes' : p;
+  const base = p === 'seyes' ? 'seyes' : p;
+  doc.className = base + (state.pageWhite ? ' page-white' : '');
   $('paper-type').value = p === 'seyes' ? 'seyes' : p;
+}
+
+function applyPageWhite(on) {
+  state.pageWhite = !!on;
+  doc.classList.toggle('page-white', state.pageWhite);
+  const chk = $('chk-page-white');
+  const set = $('set-page-white');
+  const btn = $('btn-page-white');
+  if (chk) chk.checked = state.pageWhite;
+  if (set) set.checked = state.pageWhite;
+  if (btn) btn.classList.toggle('main', state.pageWhite);
+  localStorage.setItem('me_page_white', state.pageWhite ? '1' : '0');
+  // Couleur d'encre du ruban adaptée si page blanche
+  if (state.pageWhite && $('ink-color').value.toLowerCase() === '#e7eaf3') {
+    $('ink-color').value = '#1a2030';
+  }
 }
 
 function applyZoom(z) {
@@ -82,6 +101,7 @@ function restoreSnapshot(snap) {
   suppressInput = true;
   doc.innerHTML = snap.html;
   suppressInput = false;
+  refreshDraggables();
   $('btn-undo').disabled = !undo.canUndo();
   $('btn-redo').disabled = !undo.canRedo();
   markDirty();
@@ -134,6 +154,7 @@ function putBlock(node) {
   r.setStart(p, 0);
   r.collapse(true);
   savedRange = r;
+  refreshDraggables();
   pushHistory();
   markDirty();
 }
@@ -336,6 +357,7 @@ function currentDocument() {
     html: doc.innerHTML,
     paper: state.paper,
     theme: state.theme,
+    pageWhite: state.pageWhite,
     zoom: state.zoom,
     images: {},
     createdAt: new Date().toISOString(),
@@ -388,12 +410,14 @@ async function openDoc() {
   suppressInput = true;
   doc.innerHTML = d.html;
   applyPaper(d.paper || 'seyes');
+  applyPageWhite(!!d.pageWhite);
   applyZoom(d.zoom || 1);
   suppressInput = false;
   state.path = path;
   $('st-path').textContent = path;
   undo.clear();
   pushHistory();
+  refreshDraggables();
   markSaved();
 }
 
@@ -517,21 +541,282 @@ function setupCalc() {
 }
 
 /* ---------- Images ---------- */
+function makeImageFigure(dataUrl, alt = 'image') {
+  const fig = document.createElement('figure');
+  fig.className = 'img-wrap';
+  fig.contentEditable = 'false';
+  fig.draggable = true;
+  const img = document.createElement('img');
+  img.src = dataUrl;
+  img.alt = alt;
+  img.draggable = false;
+  const cap = document.createElement('figcaption');
+  cap.textContent = `Figure ${state.figureN++}`;
+  const handle = document.createElement('span');
+  handle.className = 'resize-h';
+  handle.title = 'Redimensionner';
+  fig.append(img, handle, cap);
+  enableImageResize(fig);
+  return fig;
+}
+
 function insertImageFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
-    const fig = document.createElement('figure');
-    fig.className = 'img-wrap';
-    fig.contentEditable = 'false';
-    const img = document.createElement('img');
-    img.src = reader.result;
-    img.alt = file.name;
-    const cap = document.createElement('figcaption');
-    cap.textContent = `Figure ${state.figureN++}`;
-    fig.append(img, cap);
-    putBlock(fig);
+    putBlock(makeImageFigure(reader.result, file.name));
   };
   reader.readAsDataURL(file);
+}
+
+function enableImageResize(fig) {
+  const handle = fig.querySelector('.resize-h');
+  const img = fig.querySelector('img');
+  if (!handle || !img) return;
+  handle.onmousedown = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startW = img.getBoundingClientRect().width;
+    const onMove = (ev) => {
+      const w = Math.max(80, Math.min(760, startW + (ev.clientX - startX)));
+      img.style.width = `${w}px`;
+      img.style.height = 'auto';
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      pushHistory();
+      markDirty();
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  };
+}
+
+function refreshDraggables() {
+  doc.querySelectorAll('.img-wrap, .cht, table').forEach((el) => {
+    el.draggable = true;
+    el.contentEditable = 'false';
+    if (el.classList.contains('img-wrap') && !el.querySelector('.resize-h')) {
+      const img = el.querySelector('img');
+      if (img) {
+        const handle = document.createElement('span');
+        handle.className = 'resize-h';
+        handle.title = 'Redimensionner';
+        img.after(handle);
+        enableImageResize(el);
+      }
+    }
+  });
+}
+
+/* ---------- Drag & drop (déplacer + importer) ---------- */
+let dragEl = null;
+
+function setupDragDrop() {
+  const scroll = $('scroll') || doc.parentElement;
+
+  doc.addEventListener('dragstart', (e) => {
+    const el = e.target.closest('.img-wrap, .cht, table');
+    if (!el || !doc.contains(el)) return;
+    dragEl = el;
+    el.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('application/x-mathed-block', '1');
+    e.dataTransfer.setData('text/plain', el.innerText.slice(0, 80));
+  });
+
+  doc.addEventListener('dragend', () => {
+    if (dragEl) dragEl.classList.remove('dragging');
+    dragEl = null;
+    doc.querySelectorAll('.drop-caret').forEach((n) => n.classList.remove('drop-caret'));
+    scroll?.classList.remove('drop-active');
+  });
+
+  const onDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dragEl ? 'move' : 'copy';
+    scroll?.classList.add('drop-active');
+    const block = e.target.closest?.('.img-wrap, .cht, table, p, h2, li');
+    doc.querySelectorAll('.drop-caret').forEach((n) => n.classList.remove('drop-caret'));
+    if (block && doc.contains(block) && block !== dragEl) block.classList.add('drop-caret');
+  };
+
+  doc.addEventListener('dragover', onDragOver);
+  scroll?.addEventListener('dragover', onDragOver);
+
+  const onDrop = async (e) => {
+    e.preventDefault();
+    scroll?.classList.remove('drop-active');
+    doc.querySelectorAll('.drop-caret').forEach((n) => n.classList.remove('drop-caret'));
+
+    // 1) Déplacer un bloc interne (image, graphique, tableau)
+    if (dragEl && doc.contains(dragEl)) {
+      const target = e.target.closest?.('.img-wrap, .cht, table, p, h2');
+      if (target && target !== dragEl && doc.contains(target)) {
+        const rect = target.getBoundingClientRect();
+        const before = e.clientY < rect.top + rect.height / 2;
+        if (before) target.before(dragEl);
+        else target.after(dragEl);
+      } else {
+        // Insérer à la position du curseur / fin
+        const range = caretRangeFromPoint(e.clientX, e.clientY);
+        if (range) {
+          range.collapse(true);
+          const marker = document.createElement('span');
+          range.insertNode(marker);
+          marker.before(dragEl);
+          marker.remove();
+        } else {
+          doc.append(dragEl);
+        }
+      }
+      dragEl.classList.remove('dragging');
+      dragEl = null;
+      pushHistory();
+      markDirty();
+      return;
+    }
+
+    // 2) Fichiers externes (images, texte, html, mathed)
+    const files = [...(e.dataTransfer?.files || [])];
+    if (files.length) {
+      for (const f of files) {
+        if (f.type.startsWith('image/')) insertImageFile(f);
+        else if (/\.(txt|md|html|htm|mathed)$/i.test(f.name) || f.type.startsWith('text/')) {
+          const text = await f.text();
+          if (/\.mathed$/i.test(f.name)) {
+            try {
+              const d = JSON.parse(text);
+              if (d.html) {
+                suppressInput = true;
+                doc.innerHTML = d.html;
+                suppressInput = false;
+                refreshDraggables();
+                pushHistory();
+                markDirty();
+                continue;
+              }
+            } catch { /* fallthrough */ }
+          }
+          if (/\.html?$/i.test(f.name)) {
+            const parsed = new DOMParser().parseFromString(text, 'text/html');
+            const inner = parsed.getElementById('doc');
+            const p = document.createElement('div');
+            p.innerHTML = inner ? inner.innerHTML : parsed.body.innerHTML;
+            [...p.childNodes].forEach((n) => putBlock(n));
+          } else {
+            text.split(/\n+/).filter(Boolean).forEach((line) => {
+              const p = document.createElement('p');
+              p.textContent = line;
+              putBlock(p);
+            });
+          }
+        }
+      }
+      refreshDraggables();
+      return;
+    }
+
+    // 3) Contenu HTML / texte glissé depuis l'extérieur
+    const html = e.dataTransfer.getData('text/html');
+    const plain = e.dataTransfer.getData('text/plain');
+    if (html) {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      // Nettoyage minimal (pas de scripts)
+      wrap.querySelectorAll('script').forEach((s) => s.remove());
+      [...wrap.childNodes].forEach((n) => {
+        if (n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim())) {
+          if (n.nodeType === 3) {
+            const p = document.createElement('p');
+            p.textContent = n.textContent;
+            putBlock(p);
+          } else putBlock(n);
+        }
+      });
+      refreshDraggables();
+    } else if (plain && plain.trim()) {
+      plain.split(/\n+/).filter((l) => l.trim()).forEach((line) => {
+        const p = document.createElement('p');
+        p.textContent = line;
+        putBlock(p);
+      });
+    }
+  };
+
+  doc.addEventListener('drop', onDrop);
+  scroll?.addEventListener('drop', onDrop);
+}
+
+function caretRangeFromPoint(x, y) {
+  if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+  if (document.caretPositionFromPoint) {
+    const pos = document.caretPositionFromPoint(x, y);
+    if (!pos) return null;
+    const r = document.createRange();
+    r.setStart(pos.offsetNode, pos.offset);
+    r.collapse(true);
+    return r;
+  }
+  return null;
+}
+
+/* ---------- Dictée IA précise ---------- */
+const dictation = new PreciseDictation({
+  onInterim: (t) => {
+    $('dict-interim').textContent = t || 'Écoute…';
+  },
+  onFinal: (t) => {
+    insertDictatedText(t);
+  },
+  onError: (msg) => {
+    $('dict-interim').textContent = msg;
+  },
+  onStatus: (s) => {
+    const on = s === 'listening';
+    $('dict-bar').classList.toggle('on', on);
+    $('btn-dict')?.classList.toggle('dict-on', on);
+    $('btn-dict').textContent = on ? '⏹ Arrêter' : '🎤 Dicter';
+    if (!on) $('dict-interim').textContent = 'Écoute…';
+  },
+});
+
+function insertDictatedText(text) {
+  if (!text) return;
+  doc.focus();
+  const s = getSelection();
+  let r = savedRange;
+  if (!r || !doc.contains(r.commonAncestorContainer)) {
+    r = document.createRange();
+    r.selectNodeContents(doc);
+    r.collapse(false);
+  }
+  // Espace avant si besoin
+  const before = r.startContainer.textContent || '';
+  const offset = r.startOffset;
+  const prev = before[offset - 1];
+  let chunk = text;
+  if (prev && !/\s/.test(prev) && !/^[.,;:!?)]/.test(chunk)) chunk = ` ${chunk}`;
+  if (!/[.!?…]$/.test(chunk)) chunk += ' ';
+  const node = document.createTextNode(chunk);
+  r.deleteContents();
+  r.insertNode(node);
+  r.setStartAfter(node);
+  r.collapse(true);
+  s.removeAllRanges();
+  s.addRange(r);
+  savedRange = r.cloneRange();
+  pushHistory();
+  markDirty();
+}
+
+function toggleDictation() {
+  if (!isDictationAvailable()) {
+    alert('Dictée indisponible. Sur Windows : Paramètres → Heure et langue → Parole → installer le pack français.');
+    return;
+  }
+  dictation.toggle('fr-FR');
 }
 
 /* ---------- Mode examen ---------- */
@@ -686,6 +971,11 @@ function wire() {
 
   $('paper-type').onchange = () => applyPaper($('paper-type').value);
   $('theme-select').onchange = () => applyTheme($('theme-select').value);
+  $('chk-page-white').onchange = () => applyPageWhite($('chk-page-white').checked);
+  $('set-page-white').onchange = () => applyPageWhite($('set-page-white').checked);
+  $('btn-page-white').onclick = () => applyPageWhite(!state.pageWhite);
+  $('btn-dict').onclick = toggleDictation;
+  $('dict-stop').onclick = () => dictation.stop();
   $('zoom-in').onclick = () => applyZoom(state.zoom + 0.1);
   $('zoom-out').onclick = () => applyZoom(state.zoom - 0.1);
   $('zoom-reset').onclick = () => applyZoom(1);
@@ -920,6 +1210,10 @@ function wire() {
       e.preventDefault();
       $('btn-help').click();
     }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      toggleDictation();
+    }
     if (e.altKey && (e.code === 'Equal' || e.key === '=')) {
       e.preventDefault();
       showPtab('eq');
@@ -931,12 +1225,8 @@ function wire() {
     }
   });
 
-  // Drag & drop images
-  doc.addEventListener('dragover', (e) => e.preventDefault());
-  doc.addEventListener('drop', (e) => {
-    e.preventDefault();
-    [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')).forEach(insertImageFile);
-  });
+  setupDragDrop();
+
   document.addEventListener('paste', (e) => {
     if (state.exam) {
       const html = e.clipboardData.getData('text/html');
@@ -960,8 +1250,9 @@ function wire() {
 }
 
 async function startApp() {
-  applyTheme(localStorage.getItem('me_theme') || 'dark');
+  applyTheme(localStorage.getItem('me_theme') || 'light');
   applyPaper('seyes');
+  applyPageWhite(localStorage.getItem('me_page_white') === '1');
   applyZoom(1);
   wire();
   const start = localStorage.getItem('mathediteur2');
@@ -970,6 +1261,7 @@ async function startApp() {
     doc.innerHTML = '<h2>Contrôle de physique</h2><p>Écrivez votre texte ici. Pour une équation, utilisez le panneau ou Alt+=. Exemple : l’énergie cinétique vaut </p>';
     doc.querySelector('p').append(eqNode('E_c = 1/2 m v^2', false), document.createTextNode('.'));
   }
+  refreshDraggables();
   pushHistory();
   markSaved();
   updateWordCount();

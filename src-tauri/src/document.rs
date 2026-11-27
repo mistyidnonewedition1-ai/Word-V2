@@ -15,6 +15,8 @@ pub struct MathedDocument {
     pub html: String,
     pub paper: String,
     pub theme: String,
+    #[serde(default)]
+    pub page_white: bool,
     pub zoom: f64,
     pub images: HashMap<String, String>,
     pub created_at: String,
@@ -29,7 +31,8 @@ impl MathedDocument {
             title: "Document sans titre".into(),
             html,
             paper: "seyes".into(),
-            theme: "system".into(),
+            theme: "light".into(),
+            page_white: false,
             zoom: 1.0,
             images: HashMap::new(),
             created_at: now.clone(),
