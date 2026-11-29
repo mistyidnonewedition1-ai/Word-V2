@@ -1,0 +1,30 @@
+MathÉditeur — installation macOS
+================================
+
+IMPORTANT
+---------
+Sans compte développeur Apple (99 €/an), macOS affiche souvent
+« l’app est endommagée / corrompue ». Ce n’est PAS un fichier cassé :
+c’est Gatekeeper.
+
+Méthode recommandée
+-------------------
+1. Ouvrir le DMG
+2. Double-cliquer sur « Installer.command »
+3. Accepter l’ouverture dans Terminal si demandé
+4. Si besoin : Réglages → Confidentialité et sécurité → Ouvrir quand même
+
+Méthode manuelle (Terminal)
+---------------------------
+  xattr -cr /chemin/vers/MathEditeur.app
+  cp -R MathEditeur.app /Applications/
+  xattr -cr /Applications/MathEditeur.app
+  open /Applications/MathEditeur.app
+
+Choisissez le bon fichier
+-------------------------
+- Apple Silicon (M1/M2/M3/M4) → MathEditeur-macOS-Apple-Silicon
+- Intel → MathEditeur-macOS-Intel
+
+Le ZIP téléchargé depuis GitHub Actions n’est PAS l’installateur :
+décompressez-le d’abord, puis ouvrez le .dmg à l’intérieur.

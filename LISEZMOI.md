@@ -30,6 +30,13 @@ Téléchargez les artefacts Windows et Mac.
 - `.mathed` : document natif V2 (double-clic pour ouvrir)
 - Les anciens `.html` de la V1 restent importables (Fichier → Ouvrir)
 
-## Mac non signé
+## Mac — « app corrompue / endommagée »
 
-Clic droit → Ouvrir la première fois (pas de compte Apple Developer).
+Sans certificat Apple (99 €/an), Gatekeeper affiche ce message à tort.
+
+1. Décompressez l’artefact GitHub Actions (c’est un ZIP).
+2. Ouvrez le `.dmg` **à l’intérieur**.
+3. Double-cliquez **Installer.command** (pas seulement le .app).
+4. Si besoin : Réglages → Confidentialité et sécurité → **Ouvrir quand même**.
+
+Choisissez **Apple-Silicon** (M1–M4) ou **Intel** selon votre Mac.

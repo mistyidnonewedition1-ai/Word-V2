@@ -1,7 +1,7 @@
 {
   "name": "matheditor",
   "productName": "MathÉditeur",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "description": "Éditeur scientifique et technique pour BTS Audiovisuel — feuille Seyès, équations, calculs",
   "type": "module",
   "scripts": {
