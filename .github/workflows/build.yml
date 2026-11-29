@@ -40,17 +40,7 @@ jobs:
           if-no-files-found: warn
 
   build-macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-latest
-            target: aarch64-apple-darwin
-            name: Apple-Silicon
-          - runner: macos-13
-            target: x86_64-apple-darwin
-            name: Intel
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -61,12 +51,11 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin
 
       - name: Install frontend deps
         run: npm ci
 
-      # On build uniquement le .app ; le DMG est recréé après signature complète.
       - name: Build macOS .app
         uses: tauri-apps/tauri-action@v0
         env:
@@ -74,9 +63,9 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
           APPLE_SIGNING_IDENTITY: "-"
         with:
-          args: --target ${{ matrix.target }} --bundles app
+          args: --target aarch64-apple-darwin --bundles app
 
-      - name: Sign, package DMG + Installer
+      - name: Sign, package DMG + Installer + Web
         shell: bash
         run: |
           set -euo pipefail
@@ -89,7 +78,6 @@ jobs:
           echo "App: $APP"
 
           ENT="src-tauri/entitlements.plist"
-          # Signature ad-hoc complète du bundle (évite « damaged » sur Apple Silicon)
           codesign --force --deep --sign - --entitlements "$ENT" "$APP"
           codesign -dv --verbose=4 "$APP" || true
           test -d "$APP/Contents/_CodeSignature"
@@ -99,35 +87,32 @@ jobs:
           cp scripts/macos/Installer.command "$STAGING/"
           cp scripts/macos/LISEZMOI.txt "$STAGING/"
           chmod +x "$STAGING/Installer.command"
-          # Lien Applications pour glisser-déposer classique
           ln -s /Applications "$STAGING/Applications"
 
           OUT_DIR="dist-macos"
           mkdir -p "$OUT_DIR"
-          DMG_PATH="$OUT_DIR/MathEditeur_2.0.2_${{ matrix.name }}.dmg"
-          ZIP_PATH="$OUT_DIR/MathEditeur_2.0.2_${{ matrix.name }}.app.zip"
+          DMG_PATH="$OUT_DIR/MathEditeur_2.0.2_Apple-Silicon.dmg"
+          ZIP_PATH="$OUT_DIR/MathEditeur_2.0.2_Apple-Silicon.app.zip"
 
           rm -f "$DMG_PATH" "$ZIP_PATH"
-          hdiutil create \
-            -volname "MathEditeur" \
-            -srcfolder "$STAGING" \
-            -ov \
-            -format UDZO \
-            "$DMG_PATH"
-
-          # Archive .app seule + installateur (souvent plus simple que le DMG)
+          hdiutil create -volname "MathEditeur" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
-          # Installer à part pour le zip
           cp scripts/macos/Installer.command "$OUT_DIR/Installer.command"
           cp scripts/macos/LISEZMOI.txt "$OUT_DIR/LISEZMOI.txt"
           chmod +x "$OUT_DIR/Installer.command"
 
-          ls -lh "$OUT_DIR"
+          # Version navigateur (contourne Gatekeeper à 100 %)
+          mkdir -p "$OUT_DIR/MathEditeur-Web"
+          cp -R dist/* "$OUT_DIR/MathEditeur-Web/"
+          cp scripts/macos/Ouvrir-Web.command "$OUT_DIR/MathEditeur-Web/Ouvrir-MathEditeur.command"
+          chmod +x "$OUT_DIR/MathEditeur-Web/Ouvrir-MathEditeur.command"
+
+          ls -lhR "$OUT_DIR"
           rm -rf "$STAGING"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MathEditeur-macOS-${{ matrix.name }}
-          path: dist-macos/*
+          name: MathEditeur-macOS-Apple-Silicon
+          path: dist-macos/**
           if-no-files-found: error
