@@ -1,24 +1,14 @@
 ﻿{
     "releases":  [
                      {
-                         "version":  "2.0.0",
+                         "version":  "2.1.0",
                          "id":  "win-exe",
-                         "filename":  "MathEditeur_2.0.0_x64-setup.exe",
+                         "filename":  "MathEditeur_2.1.0_x64-setup.exe",
                          "platform":  "windows",
                          "label":  "Windows (.exe)",
-                         "path":  "/releases/windows/MathEditeur_2.0.0_x64-setup.exe",
-                         "bytes":  2131039,
-                         "sha256":  "88454d7e7fc5c7d2c57fa2447930a7fde9438f2b1e2da317639703522ff6d689"
-                     },
-                     {
-                         "version":  "2.0.0",
-                         "id":  "win-msi",
-                         "filename":  "MathEditeur_2.0.0_x64.msi",
-                         "platform":  "windows",
-                         "label":  "Windows (.msi)",
-                         "path":  "/releases/windows/MathEditeur_2.0.0_x64.msi",
-                         "bytes":  2854912,
-                         "sha256":  "e0850e7b11a805963b08619a5254534d8899c17104a5aebd3f3ee7a1570c4bca"
+                         "path":  "/releases/windows/MathEditeur_2.1.0_x64-setup.exe",
+                         "bytes":  2845210,
+                         "sha256":  "56a38580e83db99179e5e8ba60a7f2274be1d69a23e59495fea82da4da7ba1ca"
                      },
                      {
                          "version":  "2.0.2",
@@ -41,6 +31,6 @@
                          "sha256":  "2fc2a99c4ed9fed73017d4af44c260dcc0c098e605ed443ab272a92797395122"
                      }
                  ],
-    "generatedAt":  "2026-11-29T16:06:08.6580384Z",
-    "product":  "MathÉditeur"
+    "generatedAt":  "2026-11-29T16:37:23.4989923Z",
+    "product":  "MathEditeur"
 }

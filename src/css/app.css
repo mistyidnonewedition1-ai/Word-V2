@@ -407,6 +407,19 @@ button.dict-on { background: #2e6b4a !important; color: #fff !important; }
 }
 .exam-banner.on { display: block; }
 
+.update-banner {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  background: #1a56db; color: #fff; text-align: center;
+  padding: 8px 36px; font-size: 13px; font-weight: 600; position: relative; z-index: 60;
+}
+.update-banner[hidden] { display: none !important; }
+.update-banner[data-mode="ok"] { background: #0f7a45; }
+.update-banner[data-mode="err"] { background: #b42318; }
+.update-dismiss {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  background: transparent; border: 0; color: inherit; cursor: pointer; font-size: 14px;
+}
+
 @media (max-width: 960px) {
   .wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .panel { order: -1; border: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }

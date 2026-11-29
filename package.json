@@ -1,7 +1,7 @@
 {
   "name": "matheditor",
   "productName": "MathÉditeur",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Éditeur scientifique et technique pour BTS Audiovisuel — feuille Seyès, équations, calculs",
   "type": "module",
   "scripts": {
@@ -22,7 +22,9 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-fs": "^2",
+    "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-store": "^2",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "docx": "^9.16.1",
     "file-saver": "^2.0.5",
     "html-to-image": "^1.11.13",

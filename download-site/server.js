@@ -31,17 +31,33 @@ const MIME = {
   ".dmg": "application/x-apple-diskimage",
   ".command": "application/x-sh",
   ".zip": "application/zip",
+  ".sig": "text/plain; charset=utf-8",
+  ".gz": "application/gzip",
 };
 
 /** Fichiers autorisés en téléchargement (hors pages statiques). */
 const DOWNLOAD_ALLOW = new Set([
   "/releases/windows/MathEditeur_2.0.0_x64-setup.exe",
   "/releases/windows/MathEditeur_2.0.0_x64.msi",
+  "/releases/windows/MathEditeur_2.1.0_x64-setup.exe",
   "/releases/macos/MathEditeur_2.0.2_Apple-Silicon.dmg",
   "/releases/macos/Installer.command",
   "/releases/macos/LISEZMOI-macOS.txt",
   "/releases/checksums.json",
 ]);
+
+const UPDATE_EXTS = new Set([".json", ".exe", ".msi", ".sig", ".gz", ".zip", ".dmg", ".tar"]);
+
+function isUpdatePath(urlPath) {
+  if (!urlPath.startsWith("/updates/")) return false;
+  if (urlPath.includes("..")) return false;
+  const base = path.posix.basename(urlPath);
+  if (!base || base.startsWith(".")) return false;
+  // .tar.gz → check last meaningful ext
+  if (urlPath.endsWith(".tar.gz") || urlPath.endsWith(".tar.gz.sig")) return true;
+  const ext = path.posix.extname(urlPath).toLowerCase();
+  return UPDATE_EXTS.has(ext);
+}
 
 const PAGE_ALLOW = new Set([
   "/",
@@ -168,7 +184,8 @@ async function handle(req, res) {
     return;
   }
 
-  const isDownload = DOWNLOAD_ALLOW.has(resolved.urlPath);
+  const isDownload =
+    DOWNLOAD_ALLOW.has(resolved.urlPath) || isUpdatePath(resolved.urlPath);
   const isPage = PAGE_ALLOW.has(resolved.urlPath) || resolved.urlPath === "/index.html";
 
   if (!isDownload && !isPage) {

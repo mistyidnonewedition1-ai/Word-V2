@@ -22,12 +22,19 @@ jobs:
       - name: Install frontend deps
         run: npm ci
 
-      - name: Build Windows installer
+      - name: Build Windows + updater artifacts
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: MathÉditeur ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+          releaseDraft: false
+          prerelease: false
+          uploadUpdaterJson: true
           args: --bundles nsis
 
       - name: Upload Windows artifacts
@@ -36,7 +43,9 @@ jobs:
           name: MathEditeur-Windows
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.sig
             src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.sig
           if-no-files-found: warn
 
   build-macos:
@@ -56,57 +65,50 @@ jobs:
       - name: Install frontend deps
         run: npm ci
 
-      - name: Build macOS .app
+      - name: Build macOS app + updater (.app.tar.gz)
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
           APPLE_SIGNING_IDENTITY: "-"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: MathÉditeur ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+          releaseDraft: false
+          prerelease: false
+          uploadUpdaterJson: true
           args: --target aarch64-apple-darwin --bundles app
 
-      - name: Sign, package DMG + Installer + Web
+      - name: Sign, package DMG + updater pack
         shell: bash
         run: |
           set -euo pipefail
-
+          VER=$(node -p "require('./package.json').version")
           APP=$(find src-tauri/target -name "MathEditeur.app" -type d | head -1)
-          if [[ -z "$APP" ]]; then
-            APP=$(find src-tauri/target -name "*.app" -type d | head -1)
-          fi
           test -n "$APP"
-          echo "App: $APP"
-
           ENT="src-tauri/entitlements.plist"
           codesign --force --deep --sign - --entitlements "$ENT" "$APP"
-          codesign -dv --verbose=4 "$APP" || true
           test -d "$APP/Contents/_CodeSignature"
 
+          OUT_DIR="dist-macos"
+          mkdir -p "$OUT_DIR/updates"
           STAGING=$(mktemp -d)
           cp -R "$APP" "$STAGING/"
           cp scripts/macos/Installer.command "$STAGING/"
           cp scripts/macos/LISEZMOI.txt "$STAGING/"
           chmod +x "$STAGING/Installer.command"
           ln -s /Applications "$STAGING/Applications"
+          hdiutil create -volname "MathEditeur" -srcfolder "$STAGING" -ov -format UDZO \
+            "$OUT_DIR/MathEditeur_${VER}_Apple-Silicon.dmg"
 
-          OUT_DIR="dist-macos"
-          mkdir -p "$OUT_DIR"
-          DMG_PATH="$OUT_DIR/MathEditeur_2.0.2_Apple-Silicon.dmg"
-          ZIP_PATH="$OUT_DIR/MathEditeur_2.0.2_Apple-Silicon.app.zip"
-
-          rm -f "$DMG_PATH" "$ZIP_PATH"
-          hdiutil create -volname "MathEditeur" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
-          cp scripts/macos/Installer.command "$OUT_DIR/Installer.command"
-          cp scripts/macos/LISEZMOI.txt "$OUT_DIR/LISEZMOI.txt"
-          chmod +x "$OUT_DIR/Installer.command"
-
-          # Version navigateur (contourne Gatekeeper à 100 %)
-          mkdir -p "$OUT_DIR/MathEditeur-Web"
-          cp -R dist/* "$OUT_DIR/MathEditeur-Web/"
-          cp scripts/macos/Ouvrir-Web.command "$OUT_DIR/MathEditeur-Web/Ouvrir-MathEditeur.command"
-          chmod +x "$OUT_DIR/MathEditeur-Web/Ouvrir-MathEditeur.command"
-
+          # Artefacts updater Tauri
+          find src-tauri/target -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" | while read -r f; do
+            cp "$f" "$OUT_DIR/updates/" || true
+          done
+          cp scripts/macos/Installer.command "$OUT_DIR/"
+          cp scripts/macos/LISEZMOI.txt "$OUT_DIR/"
           ls -lhR "$OUT_DIR"
           rm -rf "$STAGING"
 

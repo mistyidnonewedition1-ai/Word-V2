@@ -8,6 +8,10 @@
 </head>
 <body>
   <div id="exam-banner" class="exam-banner">MODE EXAMEN — <span id="exam-timer">00:00</span></div>
+  <div id="update-banner" class="update-banner" hidden>
+    <span class="update-text">Mise à jour…</span>
+    <button type="button" id="update-dismiss" class="update-dismiss" title="Fermer">✕</button>
+  </div>
 
   <div class="top">
     <span class="brand">MathÉditeur</span>
@@ -302,6 +306,7 @@
         <select id="set-angle"><option value="DEG">Degrés</option><option value="RAD">Radians</option><option value="GRAD">Grades</option></select>
       </label>
       <div class="actions">
+        <button id="btn-check-update" class="out" type="button">Vérifier les mises à jour</button>
         <button id="set-reset" class="out">Réinitialiser</button>
         <button id="set-close" class="main">Fermer</button>
       </div>

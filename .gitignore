@@ -7,8 +7,12 @@ src-tauri/target
 .idea
 
 installers/
+keys/
+!keys/mathediteur.key.pub
 
 download-site/public/releases/**/*.dmg
 download-site/public/releases/**/*.exe
 download-site/public/releases/**/*.msi
 download-site/public/releases/**/*.zip
+download-site/public/updates/**
+!download-site/public/updates/.gitkeep

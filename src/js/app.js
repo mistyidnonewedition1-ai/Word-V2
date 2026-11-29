@@ -1377,6 +1377,17 @@ async function startApp() {
       e.returnValue = '';
     }
   });
+
+  if (isTauri()) {
+    try {
+      const { checkForUpdates, wireUpdateUi } = await import('./update.js');
+      wireUpdateUi();
+      // Vérifie ~4 s après le démarrage pour ne pas bloquer l’UI
+      setTimeout(() => checkForUpdates({ silent: true }), 4000);
+    } catch (e) {
+      console.warn('updater indisponible', e);
+    }
+  }
 }
 
 startApp();
