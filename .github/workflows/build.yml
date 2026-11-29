@@ -66,19 +66,45 @@ jobs:
       - name: Install frontend deps
         run: npm ci
 
-      - name: Build macOS DMG
+      - name: Build macOS app + DMG
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          APPLE_SIGNING_IDENTITY: "-"
         with:
-          args: --target ${{ matrix.target }} --bundles dmg
+          args: --target ${{ matrix.target }} --bundles app,dmg
+
+      # Gatekeeper marque les apps CI non signées comme « damaged ».
+      # On re-signe en ad-hoc puis on recrée le DMG (sinon le .app dans le DMG reste non signé).
+      - name: Re-sign app and recreate DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find src-tauri/target -name "*.app" -type d | head -1)
+          test -n "$APP"
+          echo "Signing: $APP"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --verbose=2 "$APP" || true
+
+          OUT_DIR="dist-macos"
+          mkdir -p "$OUT_DIR"
+          APP_NAME=$(basename "$APP" .app)
+          DMG_PATH="$OUT_DIR/${APP_NAME}_2.0.0_${{ matrix.name }}.dmg"
+          ZIP_PATH="$OUT_DIR/${APP_NAME}_2.0.0_${{ matrix.name }}.app.zip"
+
+          # DMG neuf à partir de l’app re-signée
+          rm -f "$DMG_PATH"
+          hdiutil create -volname "$APP_NAME" -srcfolder "$APP" -ov -format UDZO "$DMG_PATH"
+
+          # Alternative .zip (souvent plus fiable à télécharger)
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
+
+          ls -lh "$OUT_DIR"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MathEditeur-macOS-${{ matrix.name }}
-          path: |
-            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
-            src-tauri/target/release/bundle/dmg/*.dmg
-          if-no-files-found: warn
+          path: dist-macos/*
+          if-no-files-found: error
