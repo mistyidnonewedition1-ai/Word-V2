@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Téléchargement officiel et sécurisé de MathÉditeur pour Windows et macOS." />
+  <meta name="referrer" content="no-referrer" />
+  <title>MathÉditeur — téléchargement officiel</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <h1 class="brand"><span>Téléchargement officiel</span>MathÉditeur</h1>
+      <p class="lead">Éditeur scientifique pour BTS. Choisissez votre système — chaque fichier est publié avec son empreinte SHA-256 pour vérifier qu’il n’a pas été altéré.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="cta-primary" href="#telechargements">Télécharger</a>
+        <a class="btn btn-ghost" href="#securite">Sécurité &amp; vérification</a>
+      </div>
+      <p class="os-hint" id="os-hint" hidden></p>
+    </div>
+  </header>
+
+  <main>
+    <section class="sec" id="telechargements">
+      <div class="wrap panel">
+        <h2>Installateurs</h2>
+        <p>Fichiers servis depuis ce site uniquement (même origine HTTPS). Aucun script tiers.</p>
+        <div class="grid two" id="release-grid">
+          <!-- rempli par verify.js depuis checksums.json -->
+        </div>
+
+        <div class="verify" id="securite">
+          <label for="file-check">Vérifier un fichier déjà téléchargé (SHA-256 dans le navigateur)</label>
+          <input id="file-check" type="file" />
+          <div id="verify-result" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="wrap panel">
+        <h2>Protections actives</h2>
+        <ul class="security-list">
+          <li>HTTPS Railway + HSTS preload</li>
+          <li>Content-Security-Policy stricte (pas de CDN, pas d’inline non nonce)</li>
+          <li>Whitelist serveur : seuls les installateurs listés sont servis</li>
+          <li>Empreintes SHA-256 publiées dans <code>/releases/checksums.json</code></li>
+          <li>Rate limiting anti-abus, pas de listing de dossiers</li>
+          <li>En-têtes : nosniff, frame deny, COOP/CORP, Permissions-Policy vide</li>
+        </ul>
+        <p style="margin:1rem 0 0;color:var(--ink-soft)">
+          macOS : après le .dmg, utilisez <strong>Installer.command</strong> si Gatekeeper affiche « endommagé »
+          (limitation Apple sans certificat développeur payant — ce n’est pas une altération du fichier).
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      MathÉditeur · téléchargement officiel ·
+      <a href="/security.txt">security.txt</a> ·
+      <a href="/releases/checksums.json">checksums.json</a>
+    </div>
+  </footer>
+
+  <script nonce="%%CSP_NONCE%%" src="/verify.js"></script>
+</body>
+</html>

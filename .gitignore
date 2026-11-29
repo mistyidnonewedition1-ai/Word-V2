@@ -8,3 +8,7 @@ src-tauri/target
 
 installers/
 
+download-site/public/releases/**/*.dmg
+download-site/public/releases/**/*.exe
+download-site/public/releases/**/*.msi
+download-site/public/releases/**/*.zip

@@ -1,0 +1,14 @@
+{
+  "name": "mathediteur-download",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Site de téléchargement sécurisé MathÉditeur",
+  "scripts": {
+    "start": "node server.js",
+    "hash": "node scripts/hash-releases.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

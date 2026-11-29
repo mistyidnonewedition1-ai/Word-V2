@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /releases/windows/
+Disallow: /releases/macos/
+# Les binaires restent accessibles via liens directs du site ; on décourage le scraping massif.

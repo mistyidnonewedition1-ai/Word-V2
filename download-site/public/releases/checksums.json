@@ -1,0 +1,46 @@
+﻿{
+    "releases":  [
+                     {
+                         "version":  "2.0.0",
+                         "id":  "win-exe",
+                         "filename":  "MathEditeur_2.0.0_x64-setup.exe",
+                         "platform":  "windows",
+                         "label":  "Windows (.exe)",
+                         "path":  "/releases/windows/MathEditeur_2.0.0_x64-setup.exe",
+                         "bytes":  2131039,
+                         "sha256":  "88454d7e7fc5c7d2c57fa2447930a7fde9438f2b1e2da317639703522ff6d689"
+                     },
+                     {
+                         "version":  "2.0.0",
+                         "id":  "win-msi",
+                         "filename":  "MathEditeur_2.0.0_x64.msi",
+                         "platform":  "windows",
+                         "label":  "Windows (.msi)",
+                         "path":  "/releases/windows/MathEditeur_2.0.0_x64.msi",
+                         "bytes":  2854912,
+                         "sha256":  "e0850e7b11a805963b08619a5254534d8899c17104a5aebd3f3ee7a1570c4bca"
+                     },
+                     {
+                         "version":  "2.0.2",
+                         "id":  "mac-dmg",
+                         "filename":  "MathEditeur_2.0.2_Apple-Silicon.dmg",
+                         "platform":  "macos",
+                         "label":  "macOS Apple Silicon (.dmg)",
+                         "path":  "/releases/macos/MathEditeur_2.0.2_Apple-Silicon.dmg",
+                         "bytes":  3191807,
+                         "sha256":  "2cdbe5b795c7707184483475a5a6c7d30c97cf1cae88e69438ebba87480194af"
+                     },
+                     {
+                         "version":  "2.0.2",
+                         "id":  "mac-installer",
+                         "filename":  "Installer.command",
+                         "platform":  "macos",
+                         "label":  "macOS Installer.command",
+                         "path":  "/releases/macos/Installer.command",
+                         "bytes":  1520,
+                         "sha256":  "2fc2a99c4ed9fed73017d4af44c260dcc0c098e605ed443ab272a92797395122"
+                     }
+                 ],
+    "generatedAt":  "2026-11-29T16:06:08.6580384Z",
+    "product":  "MathÉditeur"
+}

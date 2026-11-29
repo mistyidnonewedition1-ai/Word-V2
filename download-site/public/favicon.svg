@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MathÉditeur">
+  <rect width="64" height="64" rx="14" fill="#0c1222"/>
+  <path d="M14 44V20h6.2l7.4 16.2L35 20H41v24h-5.2V28.4L28.8 44h-5.1L16.2 28.5V44H14z" fill="#eef2f8"/>
+  <circle cx="48" cy="44" r="4" fill="#1a56db"/>
+</svg>
