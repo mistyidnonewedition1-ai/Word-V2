@@ -866,38 +866,86 @@ const dictation = new PreciseDictation({
 function insertDictatedText(text) {
   if (!text) return;
   doc.focus();
-  const s = getSelection();
-  let r = savedRange;
-  if (!r || !doc.contains(r.commonAncestorContainer)) {
-    r = document.createRange();
+  const sel = getSelection();
+
+  // Restaurer le curseur dans la feuille
+  try {
+    if (savedRange && doc.contains(savedRange.commonAncestorContainer)) {
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    } else {
+      const r = document.createRange();
+      r.selectNodeContents(doc);
+      r.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  } catch {
+    const r = document.createRange();
     r.selectNodeContents(doc);
     r.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(r);
   }
-  // Espace avant si besoin
-  const before = r.startContainer.textContent || '';
-  const offset = r.startOffset;
-  const prev = before[offset - 1];
+
+  const range = sel.rangeCount ? sel.getRangeAt(0) : null;
+  let prev = '';
+  if (range) {
+    if (range.startContainer.nodeType === Node.TEXT_NODE) {
+      prev = (range.startContainer.textContent || '')[range.startOffset - 1] || '';
+    } else {
+      const probe = range.cloneRange();
+      probe.setStart(doc, 0);
+      const t = probe.toString();
+      prev = t[t.length - 1] || '';
+    }
+  }
+
   let chunk = text;
   if (prev && !/\s/.test(prev) && !/^[.,;:!?)]/.test(chunk)) chunk = ` ${chunk}`;
-  if (!/[.!?…]$/.test(chunk)) chunk += ' ';
-  const node = document.createTextNode(chunk);
-  r.deleteContents();
-  r.insertNode(node);
-  r.setStartAfter(node);
-  r.collapse(true);
-  s.removeAllRanges();
-  s.addRange(r);
-  savedRange = r.cloneRange();
+  if (!/[.!?…\s]$/.test(chunk)) chunk += ' ';
+
+  // insertText gère mieux contenteditable que insertNode
+  let ok = false;
+  try {
+    ok = document.execCommand('insertText', false, chunk);
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    const r = sel.rangeCount ? sel.getRangeAt(0) : document.createRange();
+    if (!sel.rangeCount) {
+      r.selectNodeContents(doc);
+      r.collapse(false);
+      sel.addRange(r);
+    }
+    const node = document.createTextNode(chunk);
+    r.deleteContents();
+    r.insertNode(node);
+    r.setStartAfter(node);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+
+  rememberSel();
+  if (sel.rangeCount) savedRange = sel.getRangeAt(0).cloneRange();
   pushHistory();
   markDirty();
+  // Garder le focus pour la suite de la dictée
+  doc.focus();
 }
 
-function toggleDictation() {
+async function toggleDictation() {
   if (!isDictationAvailable()) {
-    alert('Dictée indisponible. Sur Windows : Paramètres → Heure et langue → Parole → installer le pack français.');
+    alert(
+      'Dictée indisponible.\n• Mac : autorise Microphone et Reconnaissance vocale pour MathÉditeur\n• Windows : Paramètres → Heure et langue → Parole → pack français',
+    );
     return;
   }
-  dictation.toggle('fr-FR');
+  $('dict-interim').textContent = 'Démarrage…';
+  $('dict-bar').classList.add('on');
+  await dictation.toggle('fr-FR');
 }
 
 /* ---------- Mode examen ---------- */
@@ -910,6 +958,7 @@ function startExam() {
   state.examEnd = Date.now() + mins * 60000;
   $('modal-exam').classList.remove('on');
   $('exam-banner').classList.add('on');
+  $('btn-exam').textContent = 'Quitter examen';
   doc.spellcheck = false;
   document.documentElement.requestFullscreen?.();
   const tick = () => {
@@ -924,15 +973,38 @@ function startExam() {
   tick();
 }
 
+function askStopExam() {
+  if (!state.exam) return;
+  $('exam-exit-error').hidden = true;
+  $('exam-exit-code').value = '';
+  $('modal-exam-exit').classList.add('on');
+  setTimeout(() => $('exam-exit-code').focus(), 50);
+}
+
+function confirmStopExam() {
+  const code = $('exam-exit-code').value;
+  if (code !== state.examCode) {
+    $('exam-exit-error').hidden = false;
+    $('exam-exit-code').select();
+    return;
+  }
+  $('modal-exam-exit').classList.remove('on');
+  stopExam(true);
+}
+
 function stopExam(force) {
   if (!force) {
-    const code = prompt('Code pour quitter le mode examen');
-    if (code !== state.examCode) return alert('Code incorrect');
+    askStopExam();
+    return;
   }
   state.exam = false;
+  state.examCode = '';
+  state.examEnd = 0;
   $('exam-banner').classList.remove('on');
+  $('modal-exam-exit').classList.remove('on');
+  $('btn-exam').textContent = 'Mode examen';
   doc.spellcheck = true;
-  document.exitFullscreen?.();
+  document.exitFullscreen?.().catch?.(() => {});
 }
 
 /* ---------- Ruban / panneaux ---------- */
@@ -1089,9 +1161,21 @@ function wire() {
   $('btn-db-sheet').onclick = () => $('modal-db').classList.add('on');
   $('db-close').onclick = () => $('modal-db').classList.remove('on');
   $('btn-calc').onclick = () => $('calc-win').classList.add('on');
-  $('btn-exam').onclick = () => $('modal-exam').classList.add('on');
+  $('btn-exam').onclick = () => {
+    if (state.exam) askStopExam();
+    else $('modal-exam').classList.add('on');
+  };
+  $('btn-exam-stop').onclick = askStopExam;
   $('exam-cancel').onclick = () => $('modal-exam').classList.remove('on');
   $('exam-start').onclick = startExam;
+  $('exam-exit-cancel').onclick = () => $('modal-exam-exit').classList.remove('on');
+  $('exam-exit-confirm').onclick = confirmStopExam;
+  $('exam-exit-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      confirmStopExam();
+    }
+  });
 
   $('set-theme').onchange = () => applyTheme($('set-theme').value);
   $('set-angle').onchange = () => {

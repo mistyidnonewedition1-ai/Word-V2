@@ -115,6 +115,44 @@ body {
 }
 .export-menu button:hover { background: var(--accbg); }
 #me-export-host .resize-h { display: none !important; }
+
+/* Clone d’export PDF/PNG : mêmes règles que #doc + texte toujours sombre */
+#me-export-host #me-export-doc {
+  width: 794px;
+  min-height: 1123px;
+  margin: 0;
+  padding: 32px 56px 64px 104px;
+  font: 16px/32px Cambria, Georgia, "Times New Roman", serif;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  transform: none;
+  background-color: #ffffff !important;
+  color: #1a2030 !important;
+  --ink: #1a2030;
+  --soft: #5a6578;
+  --acc: #3b5bdb;
+  --accbg: #e8eefc;
+  --grid: #c5d0ef;
+  --vgrid: #dde3f2;
+  --margin: #c45c6a;
+  --paper: #ffffff;
+  --paper-line: 32px;
+}
+#me-export-host #me-export-doc.seyes {
+  background-image:
+    linear-gradient(to right, transparent 79px, #c45c6a 79px, #c45c6a 81px, transparent 81px),
+    linear-gradient(#c5d0ef 1px, transparent 1px),
+    linear-gradient(to right, #dde3f2 1px, transparent 1px);
+  background-size: 100% 100%, 100% 32px, 32px 100%;
+  background-position: 0 0, 0 23px, 0 0;
+}
+#me-export-host #me-export-doc h2 { color: #3b5bdb !important; }
+#me-export-host #me-export-doc th { background: #e8eefc; color: #3b5bdb; }
+#me-export-host #me-export-doc td,
+#me-export-host #me-export-doc th { border-color: #9aafd8; color: #1a2030; }
+#me-export-host #me-export-doc .img-wrap figcaption { color: #5a6578; }
+#me-export-host #me-export-doc svg { color: #1a2030; fill: #1a2030; }
 .icon-btn, button {
   font: inherit;
   font-size: 13px;
@@ -402,10 +440,17 @@ button.dict-on { background: #2e6b4a !important; color: #fff !important; }
 #calc-win .ckeys button { padding: 8px 4px; font-size: 13px; border: 1px solid var(--line); }
 
 .exam-banner {
-  display: none; background: #8a2030; color: #fff; text-align: center;
-  padding: 6px; font-weight: 700; letter-spacing: 0.04em;
+  display: none; background: #8a2030; color: #fff;
+  padding: 6px 12px; font-weight: 700; letter-spacing: 0.04em;
+  align-items: center; justify-content: center; gap: 16px;
 }
-.exam-banner.on { display: block; }
+.exam-banner.on { display: flex; }
+.exam-banner .exam-stop {
+  background: #fff; color: #8a2030; border: 0; border-radius: 4px;
+  padding: 4px 12px; font-weight: 700; cursor: pointer; letter-spacing: 0;
+}
+.exam-banner .exam-stop:hover { background: #ffe8eb; }
+.exam-exit-error { color: #c0392b; font-size: 13px; margin: 0 0 8px; }
 
 .update-banner {
   display: flex; align-items: center; justify-content: center; gap: 12px;

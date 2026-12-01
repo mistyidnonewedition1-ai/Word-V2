@@ -7,7 +7,10 @@
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
-  <div id="exam-banner" class="exam-banner">MODE EXAMEN — <span id="exam-timer">00:00</span></div>
+  <div id="exam-banner" class="exam-banner">
+    <span>MODE EXAMEN — <span id="exam-timer">00:00</span></span>
+    <button type="button" id="btn-exam-stop" class="exam-stop" title="Quitter le mode examen (Échap)">Quitter</button>
+  </div>
   <div id="update-banner" class="update-banner" hidden>
     <span class="update-text">Mise à jour…</span>
     <button type="button" id="update-dismiss" class="update-dismiss" title="Fermer">✕</button>
@@ -348,12 +351,25 @@
   <div class="modal-bg" id="modal-exam">
     <div class="modal">
       <h2>Mode examen</h2>
-      <p class="hint">Verrouille l'interface (plein écran), coupe le correcteur, vide les mémoires calculatrice. Sortie uniquement avec le code.</p>
+      <p class="hint">Verrouille l'interface (plein écran), coupe le correcteur, vide les mémoires calculatrice. Sortie uniquement avec le code (bouton Quitter, Échap, ou fin du timer).</p>
       <label class="field">Code d'activation / sortie<input id="exam-code" type="password" placeholder="Code"></label>
       <label class="field">Durée (minutes)<input id="exam-mins" type="number" min="1" value="60"></label>
       <div class="actions">
         <button id="exam-cancel" class="out">Annuler</button>
         <button id="exam-start" class="main">Activer</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modal-exam-exit">
+    <div class="modal">
+      <h2>Quitter le mode examen</h2>
+      <p class="hint">Saisis le même code que pour l’activation.</p>
+      <label class="field">Code de sortie<input id="exam-exit-code" type="password" placeholder="Code" autocomplete="off"></label>
+      <p id="exam-exit-error" class="exam-exit-error" hidden>Code incorrect</p>
+      <div class="actions">
+        <button id="exam-exit-cancel" class="out">Annuler</button>
+        <button id="exam-exit-confirm" class="main">Quitter</button>
       </div>
     </div>
   </div>

@@ -1,5 +1,6 @@
 mod calculator;
 mod db;
+mod dictation;
 mod document;
 mod pdf;
 
@@ -133,6 +134,10 @@ pub fn run() {
             write_text_file,
             app_version,
             autosave_path,
+            dictation::dictation_available,
+            dictation::dictation_is_listening,
+            dictation::dictation_start,
+            dictation::dictation_stop,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au démarrage de MathÉditeur");

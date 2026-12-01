@@ -22,7 +22,10 @@ const A4_W_MM = 210;
 const A4_H_MM = 297;
 const A4_W_PX = 794; // ≈ largeur feuille éditeur
 
-/** Clone #doc hors zoom pour un rendu fidèle. */
+const EXPORT_INK = '#1a2030';
+const LINE_CSS_PX = 32; // hauteur de ligne Seyès / papier
+
+/** Clone #doc hors zoom pour un rendu fidèle et lisible. */
 export function prepareExportNode(docEl) {
   const host = document.createElement('div');
   host.id = 'me-export-host';
@@ -32,25 +35,70 @@ export function prepareExportNode(docEl) {
     top: '0',
     width: `${A4_W_PX}px`,
     background: '#ffffff',
+    color: EXPORT_INK,
     zIndex: '-1',
     pointerEvents: 'none',
   });
+  // Forcer un contexte clair (évite d’hériter du thème sombre)
+  host.style.setProperty('color-scheme', 'light');
+  host.style.setProperty('--ink', EXPORT_INK);
+  host.style.setProperty('--soft', '#5a6578');
+  host.style.setProperty('--acc', '#3b5bdb');
+  host.style.setProperty('--paper', '#ffffff');
+  host.style.setProperty('--paper-line', `${LINE_CSS_PX}px`);
+
   const clone = docEl.cloneNode(true);
   clone.id = 'me-export-doc';
   clone.removeAttribute('contenteditable');
-  clone.style.transform = 'none';
-  clone.style.width = `${A4_W_PX}px`;
-  clone.style.minHeight = '1123px';
-  clone.style.margin = '0';
-  clone.style.boxShadow = 'none';
-  clone.style.borderRadius = '0';
-  // Export toujours fond clair lisible (comme demandé CDC) sauf si page déjà blanche
-  if (!clone.classList.contains('page-white')) {
-    clone.classList.add('page-white');
-  }
+  clone.classList.add('page-white');
+  clone.querySelectorAll('.resize-h, .on').forEach((n) => {
+    n.classList.remove('on');
+    if (n.classList.contains('resize-h')) n.remove();
+  });
+
+  Object.assign(clone.style, {
+    transform: 'none',
+    width: `${A4_W_PX}px`,
+    minHeight: '1123px',
+    margin: '0',
+    boxShadow: 'none',
+    borderRadius: '0',
+    backgroundColor: '#ffffff',
+    color: EXPORT_INK,
+  });
+  clone.style.setProperty('--ink', EXPORT_INK);
+  clone.style.setProperty('--soft', '#5a6578');
+  clone.style.setProperty('--acc', '#3b5bdb');
+  clone.style.setProperty('--accbg', '#e8eefc');
+  clone.style.setProperty('--grid', '#c5d0ef');
+  clone.style.setProperty('--vgrid', '#dde3f2');
+  clone.style.setProperty('--margin', '#c45c6a');
+  clone.style.setProperty('--paper', '#ffffff');
+  clone.style.setProperty('--paper-line', `${LINE_CSS_PX}px`);
+
+  // SVG / MathML : currentColor lisible
+  clone.querySelectorAll('svg').forEach((svg) => {
+    svg.setAttribute('fill', EXPORT_INK);
+    svg.style.color = EXPORT_INK;
+  });
+  clone.querySelectorAll('*').forEach((el) => {
+    const cs = el.style;
+    if (!cs) return;
+    // Neutraliser d’éventuelles couleurs claires inline
+    if (cs.color && isTooLight(cs.color)) cs.color = EXPORT_INK;
+  });
+
   host.appendChild(clone);
   document.body.appendChild(host);
   return { host, clone };
+}
+
+function isTooLight(color) {
+  const m = String(color).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+  if (!m) return false;
+  const [, r, g, b] = m.map(Number);
+  // luminance relative approx.
+  return 0.299 * r + 0.587 * g + 0.114 * b > 180;
 }
 
 function cleanup(host) {
@@ -59,7 +107,6 @@ function cleanup(host) {
 
 async function captureDoc(docEl, { pixelRatio = 2, type = 'png' } = {}) {
   const { host, clone } = prepareExportNode(docEl);
-  // Attendre polices / MathML
   await document.fonts?.ready?.catch?.(() => {});
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
@@ -68,13 +115,21 @@ async function captureDoc(docEl, { pixelRatio = 2, type = 'png' } = {}) {
       pixelRatio,
       backgroundColor: '#ffffff',
       width: A4_W_PX,
-      style: { transform: 'none' },
+      height: Math.max(clone.scrollHeight, clone.offsetHeight),
+      style: {
+        transform: 'none',
+        backgroundColor: '#ffffff',
+        color: EXPORT_INK,
+      },
+      filter: (node) => {
+        if (node?.classList?.contains('resize-h')) return false;
+        return true;
+      },
     };
     const dataUrl = type === 'jpeg'
       ? await toJpeg(clone, { ...opts, quality: 0.95 })
       : await toPng(clone, opts);
-    const height = clone.scrollHeight;
-    return { dataUrl, width: A4_W_PX, height };
+    return { dataUrl, width: A4_W_PX, height: clone.scrollHeight, pixelRatio };
   } finally {
     cleanup(host);
   }
@@ -88,37 +143,54 @@ function dataUrlToUint8(dataUrl) {
   return out;
 }
 
-/** PDF multi-pages : capture visuelle exacte de la feuille. */
-export async function buildPdfBytes(docEl) {
-  const { dataUrl, width, height } = await captureDoc(docEl, { pixelRatio: 2, type: 'png' });
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-  const pageHpx = (A4_H_MM / A4_W_MM) * width; // hauteur d'une page A4 en px source
-  const imgProps = pdf.getImageProperties(dataUrl);
-  // Utiliser la hauteur réelle capturée (en px CSS * pixelRatio)
-  const fullH = imgProps.height;
-  const fullW = imgProps.width;
-  const pageH = (A4_H_MM / A4_W_MM) * fullW;
+/**
+ * Points de coupe alignés sur les lignes du papier (évite de trancher une ligne de texte).
+ */
+function pageBreaks(fullH, pageH, linePx) {
+  const breaks = [0];
   let y = 0;
-  let first = true;
-  while (y < fullH - 1) {
-    if (!first) pdf.addPage();
-    first = false;
-    // Découper via canvas
+  while (y + pageH < fullH - 1) {
+    let next = y + pageH;
+    // Reculer jusqu’à la frontière de ligne précédente
+    const snapped = y + Math.floor((next - y) / linePx) * linePx;
+    if (snapped > y + linePx * 2) next = snapped;
+    breaks.push(next);
+    y = next;
+  }
+  breaks.push(fullH);
+  return breaks;
+}
+
+/** PDF multi-pages : capture visuelle exacte, texte sombre, coupures sur les lignes. */
+export async function buildPdfBytes(docEl) {
+  const pixelRatio = 2;
+  const { dataUrl } = await captureDoc(docEl, { pixelRatio, type: 'png' });
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+  const img = await loadImage(dataUrl);
+  const fullW = img.naturalWidth || img.width;
+  const fullH = img.naturalHeight || img.height;
+  const pageH = (A4_H_MM / A4_W_MM) * fullW;
+  const linePx = LINE_CSS_PX * pixelRatio;
+  const breaks = pageBreaks(fullH, pageH, linePx);
+
+  for (let i = 0; i < breaks.length - 1; i++) {
+    const y0 = breaks[i];
+    const y1 = breaks[i + 1];
+    const sliceH = Math.max(1, Math.round(y1 - y0));
+    if (i > 0) pdf.addPage();
+
     const canvas = document.createElement('canvas');
     canvas.width = fullW;
-    canvas.height = Math.min(pageH, fullH - y);
+    canvas.height = sliceH;
     const ctx = canvas.getContext('2d');
-    const img = await loadImage(dataUrl);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, -y);
+    ctx.drawImage(img, 0, y0, fullW, sliceH, 0, 0, fullW, sliceH);
+
     const slice = canvas.toDataURL('image/png');
-    const sliceHmm = (canvas.height / fullW) * A4_W_MM;
+    const sliceHmm = Math.min(A4_H_MM, (sliceH / fullW) * A4_W_MM);
     pdf.addImage(slice, 'PNG', 0, 0, A4_W_MM, sliceHmm);
-    y += pageH;
   }
-  void height;
-  void pageHpx;
   return pdf.output('arraybuffer');
 }
 

@@ -2052,6 +2052,7 @@ name = "matheditor"
 version = "2.1.0"
 dependencies = [
  "base64 0.22.1",
+ "cc",
  "chrono",
  "printpdf",
  "serde",

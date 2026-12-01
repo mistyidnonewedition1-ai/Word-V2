@@ -198,13 +198,23 @@ export function chartSVG(c) {
   return `${o}</svg>`;
 }
 
+/**
+ * Synoptique sans croisement de flèches :
+ * couches topologiques + ordonnancement barycentre (Sugiyama)
+ * + nœuds fantômes pour les arcs longs + ports ordonnés.
+ */
 export function synSVG(c) {
-  const N = [];
-  const ix = {};
-  const E = [];
   const H = 44;
-  const pad = 24;
-  const txt = c.t.replace(/→/g, '->');
+  const pad = 28;
+  const gapLayer = 96;
+  const gapNode = 28;
+  const V = !!c.v;
+  const txt = (c.t || '').replace(/→/g, '->');
+
+  const nodes = [];
+  const ix = {};
+  const rawEdges = [];
+
   const nd = (raw) => {
     let n = raw.trim();
     const pill = /^\(.*\)$/.test(n);
@@ -212,99 +222,388 @@ export function synSVG(c) {
     if (!n) return -1;
     const k = n.toLowerCase();
     if (!(k in ix)) {
-      ix[k] = N.length;
-      N.push({ n, pill, w: Math.max(96, n.length * 7.6 + 28) });
-    } else if (pill) N[ix[k]].pill = true;
+      ix[k] = nodes.length;
+      nodes.push({
+        n,
+        pill,
+        w: Math.max(96, n.length * 7.6 + 28),
+        dummy: false,
+      });
+    } else if (pill) nodes[ix[k]].pill = true;
     return ix[k];
   };
-  txt.split('\n').forEach((l) => {
-    const p = l.trim().split(/\s+-([^>]*)>\s*/);
-    let b = -1;
+
+  txt.split('\n').forEach((line) => {
+    const p = line.trim().split(/\s+-([^>]*)>\s*/);
+    let prev = -1;
     for (let i = 0; i < p.length; i += 2) {
       const a = nd(p[i]);
-      if (i && a >= 0 && b >= 0) E.push([b, a, (p[i - 1] || '').replace(/-+$/, '').trim()]);
-      b = a;
+      if (i && a >= 0 && prev >= 0 && a !== prev) {
+        rawEdges.push({
+          s: prev,
+          t: a,
+          label: (p[i - 1] || '').replace(/-+$/g, '').trim(),
+        });
+      }
+      prev = a;
     }
   });
+
   const svg = (w, h, body) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;font:13px 'Segoe UI',system-ui,sans-serif" fill="currentColor">${body}</svg>`;
-  if (!N.length) return svg(300, 60, '<text x="150" y="35" text-anchor="middle">Synoptique vide</text>');
-  const L = N.map(() => 0);
-  for (let k = 0; k < N.length; k++) {
-    E.forEach(([s, t]) => {
-      if (s !== t && L[t] < L[s] + 1) L[t] = Math.min(L[s] + 1, N.length - 1);
+
+  if (!nodes.length) {
+    return svg(300, 60, '<text x="150" y="35" text-anchor="middle">Synoptique vide</text>');
+  }
+
+  // --- Couches (plus long chemin depuis les sources) ---
+  const layer = nodes.map(() => 0);
+  for (let pass = 0; pass < nodes.length; pass++) {
+    rawEdges.forEach(({ s, t }) => {
+      if (s !== t && layer[t] < layer[s] + 1) layer[t] = layer[s] + 1;
     });
   }
-  const G = [];
-  N.forEach((_, i) => (G[L[i]] = G[L[i]] || []).push(i));
-  const g2 = G.filter((g) => g && g.length);
-  const mx = Math.max(...g2.map((g) => g.length));
-  const mw = Math.max(...N.map((n) => n.w));
-  const V = c.v;
-  const X = [];
-  const Y = [];
+
+  // --- Arcs longs → segments via nœuds fantômes (évite les croisements) ---
+  const edges = [];
+  const wrapEdges = [];
+  rawEdges.forEach((e) => {
+    const ls = layer[e.s];
+    const lt = layer[e.t];
+    if (lt <= ls) {
+      // Retour / même couche : détour externe (couloir dédié, sans croiser le flux)
+      wrapEdges.push({ s: e.s, t: e.t, label: e.label });
+      return;
+    }
+    if (lt === ls + 1) {
+      edges.push({ s: e.s, t: e.t, label: e.label, real: true });
+      return;
+    }
+    // lt > ls + 1 : chaîne de fantômes
+    let prev = e.s;
+    for (let L = ls + 1; L < lt; L++) {
+      const dummy = nodes.length;
+      nodes.push({ n: '', pill: false, w: 12, dummy: true });
+      layer.push(L);
+      edges.push({
+        s: prev,
+        t: dummy,
+        label: L === ls + 1 ? e.label : '',
+        real: L === ls + 1,
+      });
+      prev = dummy;
+    }
+    edges.push({ s: prev, t: e.t, label: '', real: false });
+  });
+
+  const maxL = Math.max(0, ...layer);
+  const columns = Array.from({ length: maxL + 1 }, () => []);
+  nodes.forEach((_, i) => columns[layer[i]].push(i));
+
+  // --- Ordonnancement barycentre pour minimiser les croisements ---
+  const posInCol = (col) => {
+    const m = new Map();
+    col.forEach((id, i) => m.set(id, i));
+    return m;
+  };
+
+  const barycenter = (ids, neighborPos, neighborsOf) => {
+    const scored = ids.map((id) => {
+      const ns = neighborsOf(id);
+      if (!ns.length) return { id, b: neighborPos.get(id) ?? 0 };
+      const avg = ns.reduce((s, n) => s + (neighborPos.get(n) ?? 0), 0) / ns.length;
+      return { id, b: avg };
+    });
+    scored.sort((a, b) => a.b - b.b || a.id - b.id);
+    return scored.map((x) => x.id);
+  };
+
+  for (let iter = 0; iter < 8; iter++) {
+    // gauche → droite
+    for (let L = 1; L <= maxL; L++) {
+      const prevPos = posInCol(columns[L - 1]);
+      columns[L] = barycenter(
+        columns[L],
+        prevPos,
+        (id) => edges.filter((e) => e.t === id && layer[e.s] === L - 1).map((e) => e.s),
+      );
+    }
+    // droite → gauche
+    for (let L = maxL - 1; L >= 0; L--) {
+      const nextPos = posInCol(columns[L + 1]);
+      columns[L] = barycenter(
+        columns[L],
+        nextPos,
+        (id) => edges.filter((e) => e.s === id && layer[e.t] === L + 1).map((e) => e.t),
+      );
+    }
+  }
+
+  // --- Coordonnées ---
+  const X = new Array(nodes.length);
+  const Y = new Array(nodes.length);
   let W;
   let Ht;
+
   if (!V) {
-    let off = pad;
-    const sp = H + 34;
-    const mid = pad + ((mx - 1) * sp) / 2 + H / 2;
-    g2.forEach((g) => {
-      const w = Math.max(0, ...g.map((i) => N[i].w));
-      g.forEach((i, k) => {
-        X[i] = off + w / 2;
-        Y[i] = mid + (k - (g.length - 1) / 2) * sp;
-      });
-      off += w + (g.length ? 84 : 0);
-    });
-    W = off - 84 + pad;
-    Ht = 2 * pad + (mx - 1) * sp + H;
-  } else {
-    const sp = mw + 36;
-    const mid = pad + ((mx - 1) * sp) / 2 + mw / 2;
-    g2.forEach((g, li) =>
-      g.forEach((i, k) => {
-        Y[i] = pad + H / 2 + li * (H + 60);
-        X[i] = mid + (k - (g.length - 1) / 2) * sp;
-      }),
+    // Horizontal : colonnes L→R, nœuds empilés verticalement
+    const colW = columns.map((col) =>
+      Math.max(48, ...col.map((i) => (nodes[i].dummy ? 0 : nodes[i].w))),
     );
-    W = 2 * pad + (mx - 1) * sp + mw;
-    Ht = 2 * pad + g2.length * H + (g2.length - 1) * 60;
+    let xOff = pad;
+    const colX = columns.map((col, li) => {
+      const cx = xOff + colW[li] / 2;
+      xOff += colW[li] + (li < columns.length - 1 ? gapLayer : 0);
+      return cx;
+    });
+    W = xOff + pad;
+
+    const heights = columns.map((col) => {
+      const real = col.filter((i) => !nodes[i].dummy);
+      const n = Math.max(1, real.length || col.length);
+      return n * H + (n - 1) * gapNode;
+    });
+    Ht = 2 * pad + Math.max(...heights, H);
+
+    columns.forEach((col, li) => {
+      const real = col.filter((i) => !nodes[i].dummy);
+      const dummies = col.filter((i) => nodes[i].dummy);
+      const stack = real.length ? real : col;
+      const total = stack.length * H + Math.max(0, stack.length - 1) * gapNode;
+      const y0 = pad + (Ht - 2 * pad - total) / 2 + H / 2;
+      stack.forEach((id, k) => {
+        X[id] = colX[li];
+        Y[id] = y0 + k * (H + gapNode);
+      });
+      // Fantômes : alignés entre les ports des voisins (affiné après)
+      dummies.forEach((id) => {
+        if (X[id] == null) {
+          X[id] = colX[li];
+          Y[id] = Ht / 2;
+        }
+      });
+    });
+
+    // Positionner les fantômes au barycentre Y de leurs voisins
+    for (let pass = 0; pass < 3; pass++) {
+      nodes.forEach((n, i) => {
+        if (!n.dummy) return;
+        const preds = edges.filter((e) => e.t === i).map((e) => Y[e.s]);
+        const succs = edges.filter((e) => e.s === i).map((e) => Y[e.t]);
+        const vals = [...preds, ...succs].filter((v) => Number.isFinite(v));
+        if (vals.length) Y[i] = vals.reduce((a, b) => a + b, 0) / vals.length;
+      });
+    }
+  } else {
+    // Vertical : lignes T→B
+    const rowH = H;
+    let yOff = pad;
+    const rowY = columns.map((col, li) => {
+      const cy = yOff + rowH / 2;
+      yOff += rowH + (li < columns.length - 1 ? gapLayer : 0);
+      return cy;
+    });
+    Ht = yOff + pad;
+
+    const widths = columns.map((col) => {
+      const real = col.filter((i) => !nodes[i].dummy);
+      const stack = real.length ? real : col;
+      return stack.reduce((s, id, k) => s + nodes[id].w + (k ? gapNode : 0), 0);
+    });
+    W = 2 * pad + Math.max(...widths, 120);
+
+    columns.forEach((col, li) => {
+      const real = col.filter((i) => !nodes[i].dummy);
+      const stack = real.length ? real : col;
+      const total = stack.reduce((s, id, k) => s + nodes[id].w + (k ? gapNode : 0), 0);
+      let x = pad + (W - 2 * pad - total) / 2;
+      stack.forEach((id) => {
+        X[id] = x + nodes[id].w / 2;
+        Y[id] = rowY[li];
+        x += nodes[id].w + gapNode;
+      });
+      col.filter((i) => nodes[i].dummy && X[i] == null).forEach((id) => {
+        X[id] = W / 2;
+        Y[id] = rowY[li];
+      });
+    });
+
+    for (let pass = 0; pass < 3; pass++) {
+      nodes.forEach((n, i) => {
+        if (!n.dummy) return;
+        const preds = edges.filter((e) => e.t === i).map((e) => X[e.s]);
+        const succs = edges.filter((e) => e.s === i).map((e) => X[e.t]);
+        const vals = [...preds, ...succs].filter((v) => Number.isFinite(v));
+        if (vals.length) X[i] = vals.reduce((a, b) => a + b, 0) / vals.length;
+      });
+    }
   }
-  let o =
-    '<defs><marker id="sy-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
-  E.forEach(([s, t, l]) => {
+
+  // --- Ports ordonnés : flèches entre couches adjacentes ne se croisent pas ---
+  const uid = `sy${Math.random().toString(36).slice(2, 8)}`;
+  let o = `<defs><marker id="${uid}-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`;
+
+  // Grouper les arcs par paire de couches adjacentes
+  const byLane = new Map();
+  edges.forEach((e, idx) => {
+    const key = `${layer[e.s]}->${layer[e.t]}`;
+    if (!byLane.has(key)) byLane.set(key, []);
+    byLane.get(key).push({ ...e, idx });
+  });
+
+  const outPort = nodes.map(() => 0);
+  const inPort = nodes.map(() => 0);
+  const outCount = nodes.map(() => 0);
+  const inCount = nodes.map(() => 0);
+  edges.forEach((e) => {
+    outCount[e.s]++;
+    inCount[e.t]++;
+  });
+
+  // Trier chaque couloir pour un ordre monotone (sans croisement)
+  byLane.forEach((list) => {
+    list.sort((a, b) => {
+      if (!V) {
+        const dy = Y[a.s] - Y[b.s];
+        if (Math.abs(dy) > 1) return dy;
+        return Y[a.t] - Y[b.t];
+      }
+      const dx = X[a.s] - X[b.s];
+      if (Math.abs(dx) > 1) return dx;
+      return X[a.t] - X[b.t];
+    });
+  });
+
+  // Assigner un index de port local par nœud (ordre de dessin)
+  const edgePorts = new Map();
+  byLane.forEach((list) => {
+    list.forEach((e) => {
+      const op = outPort[e.s]++;
+      const ip = inPort[e.t]++;
+      edgePorts.set(e.idx, { op, ip, oc: outCount[e.s], ic: inCount[e.t] });
+    });
+  });
+
+  const portOffset = (i, count, span) => {
+    if (count <= 1) return 0;
+    const step = span / (count + 1);
+    return step * (i + 1) - span / 2;
+  };
+
+  edges.forEach((e, idx) => {
+    const ports = edgePorts.get(idx) || { op: 0, ip: 0, oc: 1, ic: 1 };
+    const sn = nodes[e.s];
+    const tn = nodes[e.t];
     let x1;
     let y1;
     let x2;
     let y2;
     let d;
+    let lx;
+    let ly;
+
     if (!V) {
-      x1 = X[s] + N[s].w / 2;
-      y1 = Y[s];
-      x2 = X[t] - N[t].w / 2;
-      y2 = Y[t];
-      const dx = Math.max(30, Math.abs(x2 - x1) / 2);
-      d = `M${x1} ${y1}C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
+      const span = Math.min(H - 12, 28);
+      y1 = Y[e.s] + portOffset(ports.op, ports.oc, span);
+      y2 = Y[e.t] + portOffset(ports.ip, ports.ic, span);
+      x1 = X[e.s] + (sn.dummy ? 0 : sn.w / 2);
+      x2 = X[e.t] - (tn.dummy ? 0 : tn.w / 2);
+      // Courbe monotone : même ordre de ports ⇒ pas de croisement
+      const dx = Math.max(36, (x2 - x1) * 0.45);
+      d = `M${x1.toFixed(1)} ${y1.toFixed(1)} C${(x1 + dx).toFixed(1)} ${y1.toFixed(1)} ${(x2 - dx).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      lx = (x1 + x2) / 2;
+      ly = (y1 + y2) / 2 - 8;
     } else {
-      x1 = X[s];
-      y1 = Y[s] + H / 2;
-      x2 = X[t];
-      y2 = Y[t] - H / 2;
-      const dy = Math.max(24, Math.abs(y2 - y1) / 2);
-      d = `M${x1} ${y1}C${x1} ${y1 + dy} ${x2} ${y2 - dy} ${x2} ${y2}`;
+      const span = Math.min((sn.dummy ? 20 : sn.w) - 12, 40);
+      x1 = X[e.s] + portOffset(ports.op, ports.oc, span);
+      x2 = X[e.t] + portOffset(ports.ip, ports.ic, span);
+      y1 = Y[e.s] + (sn.dummy ? 0 : H / 2);
+      y2 = Y[e.t] - (tn.dummy ? 0 : H / 2);
+      const dy = Math.max(28, (y2 - y1) * 0.45);
+      d = `M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${(y1 + dy).toFixed(1)} ${x2.toFixed(1)} ${(y2 - dy).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      lx = (x1 + x2) / 2 + 10;
+      ly = (y1 + y2) / 2 + 4;
     }
-    o += `<path d="${d}" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="1.6" marker-end="url(#sy-ar)"/>`;
-    if (l) {
-      o += V
-        ? `<text x="${(x1 + x2) / 2 + 8}" y="${(y1 + y2) / 2 + 4}" font-size="11" opacity=".85">${esc(l)}</text>`
-        : `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 7}" text-anchor="middle" font-size="11" opacity=".85">${esc(l)}</text>`;
+
+    const marker = e.t && !nodes[e.t].dummy ? ` marker-end="url(#${uid}-ar)"` : '';
+    // Segments vers fantôme : trait plus léger, sans flèche si ce n'est pas la fin
+    const opacity = nodes[e.t].dummy || nodes[e.s].dummy ? '0.55' : '0.8';
+    o += `<path d="${d}" fill="none" stroke="currentColor" stroke-opacity="${opacity}" stroke-width="1.7"${marker}/>`;
+    if (e.label && e.real) {
+      o += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="11" opacity=".9">${esc(e.label)}</text>`;
     }
   });
-  N.forEach((n, i) => {
+
+  // Flèches retour : couloirs au-dessus/dessous (ou côtés) pour ne pas croiser le flux
+  const wrapLane = 22;
+  wrapEdges.forEach((e, wi) => {
+    const sn = nodes[e.s];
+    const tn = nodes[e.t];
+    const lane = pad / 2 + wi * wrapLane;
+    let d;
+    let lx;
+    let ly;
+    if (!V) {
+      const x1 = X[e.s] + sn.w / 2;
+      const y1 = Y[e.s] - H / 2;
+      const x2 = X[e.t] - tn.w / 2;
+      const y2 = Y[e.t] - H / 2;
+      const yTop = Math.min(y1, y2) - 18 - lane;
+      d = `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${yTop.toFixed(1)} L${x2.toFixed(1)} ${yTop.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      lx = (x1 + x2) / 2;
+      ly = yTop - 4;
+      Ht = Math.max(Ht, Math.abs(yTop) + pad + H);
+      if (yTop < pad) {
+        // décaler tout le dessin n'est pas trivial ici : on étend la hauteur haute via viewBox négatif
+      }
+    } else {
+      const x1 = X[e.s] + sn.w / 2;
+      const y1 = Y[e.s];
+      const x2 = X[e.t] + tn.w / 2;
+      const y2 = Y[e.t];
+      const xRight = Math.max(x1, x2) + 24 + lane;
+      d = `M${x1.toFixed(1)} ${(y1 + H / 2).toFixed(1)} L${xRight.toFixed(1)} ${(y1 + H / 2).toFixed(1)} L${xRight.toFixed(1)} ${(y2 - H / 2).toFixed(1)} L${x2.toFixed(1)} ${(y2 - H / 2).toFixed(1)}`;
+      lx = xRight + 8;
+      ly = (y1 + y2) / 2;
+      W = Math.max(W, xRight + pad);
+    }
+    o += `<path d="${d}" fill="none" stroke="currentColor" stroke-opacity="0.75" stroke-width="1.7" stroke-dasharray="5 3" marker-end="url(#${uid}-ar)"/>`;
+    if (e.label) {
+      o += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="11" opacity=".9">${esc(e.label)}</text>`;
+    }
+  });
+
+  // Nœuds réels uniquement
+  nodes.forEach((n, i) => {
+    if (n.dummy) return;
     const c1 = n.pill ? '#ff9f6b' : '#7c9aff';
-    o += `<rect x="${X[i] - n.w / 2}" y="${Y[i] - H / 2}" width="${n.w}" height="${H}" rx="${n.pill ? 22 : 8}" fill="${c1}" fill-opacity=".16" stroke="${c1}" stroke-width="1.6"/><text x="${X[i]}" y="${Y[i] + 5}" text-anchor="middle">${esc(n.n)}</text>`;
+    o += `<rect x="${(X[i] - n.w / 2).toFixed(1)}" y="${(Y[i] - H / 2).toFixed(1)}" width="${n.w}" height="${H}" rx="${n.pill ? 22 : 8}" fill="${c1}" fill-opacity=".16" stroke="${c1}" stroke-width="1.6"/><text x="${X[i].toFixed(1)}" y="${(Y[i] + 5).toFixed(1)}" text-anchor="middle">${esc(n.n)}</text>`;
   });
+
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  nodes.forEach((n, i) => {
+    if (!Number.isFinite(X[i]) || !Number.isFinite(Y[i])) return;
+    const hw = n.dummy ? 4 : n.w / 2;
+    minX = Math.min(minX, X[i] - hw);
+    maxX = Math.max(maxX, X[i] + hw);
+    minY = Math.min(minY, Y[i] - H / 2);
+    maxY = Math.max(maxY, Y[i] + H / 2);
+  });
+  // Inclure les détours hauts des wraps
+  if (wrapEdges.length && !V) {
+    minY = Math.min(minY, pad / 2 - wrapEdges.length * wrapLane - 18);
+  }
+  const shiftX = minX < pad ? pad - minX : 0;
+  const shiftY = minY < pad ? pad - minY : 0;
+  if (shiftX || shiftY) {
+    o = `<g transform="translate(${shiftX},${shiftY})">${o}</g>`;
+  }
+  W = Math.max(W, maxX + pad + shiftX);
+  Ht = Math.max(Ht, maxY + pad + shiftY);
+
   return svg(Math.round(W), Math.round(Ht), o);
 }
 
