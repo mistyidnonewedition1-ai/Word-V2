@@ -1,8 +1,8 @@
 {
   "name": "matheditor",
-  "productName": "MathÉditeur",
-  "version": "2.1.0",
-  "description": "Éditeur scientifique et technique pour BTS Audiovisuel — feuille Seyès, équations, calculs",
+  "productName": "Math\u00c9diteur",
+  "version": "2.1.1",
+  "description": "\u00c9diteur scientifique et technique pour BTS Audiovisuel \u2014 feuille Sey\u00e8s, \u00e9quations, calculs",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },
-  "author": "MathÉditeur",
+  "author": "Math\u00c9diteur",
   "license": "MIT",
   "devDependencies": {
     "@tauri-apps/cli": "^2",
