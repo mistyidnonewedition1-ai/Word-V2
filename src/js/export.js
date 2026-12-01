@@ -22,8 +22,95 @@ const A4_W_MM = 210;
 const A4_H_MM = 297;
 const A4_W_PX = 794; // ≈ largeur feuille éditeur
 
-const EXPORT_INK = '#1a2030';
+const EXPORT_INK = '#111827';
+const EXPORT_ACC = '#1e40af';
 const LINE_CSS_PX = 32; // hauteur de ligne Seyès / papier
+
+/**
+ * Force un texte sombre sur TOUS les nœuds.
+ * html-to-image réinjecte souvent les variables du thème sombre (:root --ink clair)
+ * → sans styles inline !important, le corps reste gris/blanc sur fond blanc.
+ */
+function forceReadableColors(root) {
+  if (!root) return;
+
+  const override = document.createElement('style');
+  override.setAttribute('data-export-ink', '1');
+  override.textContent = `
+    :root, html, body {
+      color-scheme: light !important;
+      --ink: ${EXPORT_INK} !important;
+      --soft: #4b5563 !important;
+      --acc: ${EXPORT_ACC} !important;
+      --accbg: #e8eefc !important;
+      --paper: #ffffff !important;
+      --grid: #c5d0ef !important;
+      --vgrid: #dde3f2 !important;
+      --margin: #c45c6a !important;
+      --paper-line: ${LINE_CSS_PX}px !important;
+    }
+    #me-export-doc, #me-export-doc *:not(h2):not(th):not(a) {
+      color: ${EXPORT_INK} !important;
+      -webkit-text-fill-color: ${EXPORT_INK} !important;
+      caret-color: ${EXPORT_INK} !important;
+      opacity: 1 !important;
+    }
+    #me-export-doc h2, #me-export-doc h2 * {
+      color: ${EXPORT_ACC} !important;
+      -webkit-text-fill-color: ${EXPORT_ACC} !important;
+    }
+    #me-export-doc th, #me-export-doc th * {
+      color: ${EXPORT_ACC} !important;
+      -webkit-text-fill-color: ${EXPORT_ACC} !important;
+    }
+    #me-export-doc {
+      background-color: #ffffff !important;
+      background-image: none !important;
+    }
+    #me-export-doc.seyes {
+      background-color: #ffffff !important;
+      background-image:
+        linear-gradient(to right, transparent 79px, #c45c6a 79px, #c45c6a 81px, transparent 81px),
+        linear-gradient(#c5d0ef 1px, transparent 1px),
+        linear-gradient(to right, #dde3f2 1px, transparent 1px) !important;
+      background-size: 100% 100%, 100% 32px, 32px 100% !important;
+      background-position: 0 0, 0 23px, 0 0 !important;
+    }
+    #me-export-doc svg, #me-export-doc svg * {
+      color: ${EXPORT_INK} !important;
+      fill: ${EXPORT_INK} !important;
+    }
+    #me-export-doc math, #me-export-doc mrow, #me-export-doc mi,
+    #me-export-doc mn, #me-export-doc mo, #me-export-doc mfrac,
+    #me-export-doc msup, #me-export-doc msub, #me-export-doc mtext {
+      color: ${EXPORT_INK} !important;
+      -webkit-text-fill-color: ${EXPORT_INK} !important;
+    }
+  `;
+  // Préfixer le style dans le host ou le document cloné
+  const mount = root.id === 'me-export-doc' ? root.parentNode || root : root;
+  mount.insertBefore(override, mount.firstChild);
+
+  const paint = (el, color) => {
+    el.style.setProperty('color', color, 'important');
+    el.style.setProperty('-webkit-text-fill-color', color, 'important');
+    el.style.setProperty('opacity', '1', 'important');
+  };
+
+  paint(root, EXPORT_INK);
+  root.style.setProperty('background-color', '#ffffff', 'important');
+
+  root.querySelectorAll('*').forEach((el) => {
+    if (el.tagName === 'STYLE' || el.tagName === 'SCRIPT') return;
+    const inH2 = el.closest('h2') || el.tagName === 'H2';
+    const inTh = el.closest('th') || el.tagName === 'TH';
+    paint(el, inH2 || inTh ? EXPORT_ACC : EXPORT_INK);
+    if (el.tagName === 'SVG' || el.closest('svg')) {
+      el.setAttribute('fill', EXPORT_INK);
+      el.style.setProperty('fill', EXPORT_INK, 'important');
+    }
+  });
+}
 
 /** Clone #doc hors zoom pour un rendu fidèle et lisible. */
 export function prepareExportNode(docEl) {
@@ -39,11 +126,10 @@ export function prepareExportNode(docEl) {
     zIndex: '-1',
     pointerEvents: 'none',
   });
-  // Forcer un contexte clair (évite d’hériter du thème sombre)
   host.style.setProperty('color-scheme', 'light');
   host.style.setProperty('--ink', EXPORT_INK);
-  host.style.setProperty('--soft', '#5a6578');
-  host.style.setProperty('--acc', '#3b5bdb');
+  host.style.setProperty('--soft', '#4b5563');
+  host.style.setProperty('--acc', EXPORT_ACC);
   host.style.setProperty('--paper', '#ffffff');
   host.style.setProperty('--paper-line', `${LINE_CSS_PX}px`);
 
@@ -66,39 +152,22 @@ export function prepareExportNode(docEl) {
     backgroundColor: '#ffffff',
     color: EXPORT_INK,
   });
-  clone.style.setProperty('--ink', EXPORT_INK);
-  clone.style.setProperty('--soft', '#5a6578');
-  clone.style.setProperty('--acc', '#3b5bdb');
-  clone.style.setProperty('--accbg', '#e8eefc');
-  clone.style.setProperty('--grid', '#c5d0ef');
-  clone.style.setProperty('--vgrid', '#dde3f2');
-  clone.style.setProperty('--margin', '#c45c6a');
-  clone.style.setProperty('--paper', '#ffffff');
-  clone.style.setProperty('--paper-line', `${LINE_CSS_PX}px`);
-
-  // SVG / MathML : currentColor lisible
-  clone.querySelectorAll('svg').forEach((svg) => {
-    svg.setAttribute('fill', EXPORT_INK);
-    svg.style.color = EXPORT_INK;
-  });
-  clone.querySelectorAll('*').forEach((el) => {
-    const cs = el.style;
-    if (!cs) return;
-    // Neutraliser d’éventuelles couleurs claires inline
-    if (cs.color && isTooLight(cs.color)) cs.color = EXPORT_INK;
-  });
+  [
+    ['--ink', EXPORT_INK],
+    ['--soft', '#4b5563'],
+    ['--acc', EXPORT_ACC],
+    ['--accbg', '#e8eefc'],
+    ['--grid', '#c5d0ef'],
+    ['--vgrid', '#dde3f2'],
+    ['--margin', '#c45c6a'],
+    ['--paper', '#ffffff'],
+    ['--paper-line', `${LINE_CSS_PX}px`],
+  ].forEach(([k, v]) => clone.style.setProperty(k, v));
 
   host.appendChild(clone);
   document.body.appendChild(host);
+  forceReadableColors(clone);
   return { host, clone };
-}
-
-function isTooLight(color) {
-  const m = String(color).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-  if (!m) return false;
-  const [, r, g, b] = m.map(Number);
-  // luminance relative approx.
-  return 0.299 * r + 0.587 * g + 0.114 * b > 180;
 }
 
 function cleanup(host) {
@@ -120,6 +189,21 @@ async function captureDoc(docEl, { pixelRatio = 2, type = 'png' } = {}) {
         transform: 'none',
         backgroundColor: '#ffffff',
         color: EXPORT_INK,
+      },
+      // Re-forcer dans le document cloné interne de html-to-image
+      onclone: (clonedDoc) => {
+        const node = clonedDoc.getElementById('me-export-doc');
+        if (node) forceReadableColors(node);
+        // Écraser aussi :root du document cloné
+        const root = clonedDoc.documentElement;
+        root.style.setProperty('color-scheme', 'light');
+        root.style.setProperty('--ink', EXPORT_INK);
+        root.style.setProperty('--acc', EXPORT_ACC);
+        root.style.setProperty('--paper', '#ffffff');
+        if (clonedDoc.body) {
+          clonedDoc.body.style.setProperty('color', EXPORT_INK, 'important');
+          clonedDoc.body.style.setProperty('background', '#ffffff', 'important');
+        }
       },
       filter: (node) => {
         if (node?.classList?.contains('resize-h')) return false;

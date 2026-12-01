@@ -1,6 +1,6 @@
 [package]
 name = "matheditor"
-version = "2.1.1"
+version = "2.1.2"
 description = "MathÉditeur — rédaction scientifique BTS Audiovisuel"
 authors = ["MathÉditeur"]
 edition = "2021"

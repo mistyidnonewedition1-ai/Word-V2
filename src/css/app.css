@@ -128,16 +128,21 @@ body {
   outline: none;
   transform: none;
   background-color: #ffffff !important;
-  color: #1a2030 !important;
-  --ink: #1a2030;
-  --soft: #5a6578;
-  --acc: #3b5bdb;
-  --accbg: #e8eefc;
-  --grid: #c5d0ef;
-  --vgrid: #dde3f2;
-  --margin: #c45c6a;
-  --paper: #ffffff;
-  --paper-line: 32px;
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
+  --ink: #111827 !important;
+  --soft: #4b5563 !important;
+  --acc: #1e40af !important;
+  --accbg: #e8eefc !important;
+  --grid: #c5d0ef !important;
+  --vgrid: #dde3f2 !important;
+  --margin: #c45c6a !important;
+  --paper: #ffffff !important;
+  --paper-line: 32px !important;
+}
+#me-export-host #me-export-doc *:not(h2):not(th) {
+  color: #111827 !important;
+  -webkit-text-fill-color: #111827 !important;
 }
 #me-export-host #me-export-doc.seyes {
   background-image:
@@ -147,12 +152,14 @@ body {
   background-size: 100% 100%, 100% 32px, 32px 100%;
   background-position: 0 0, 0 23px, 0 0;
 }
-#me-export-host #me-export-doc h2 { color: #3b5bdb !important; }
-#me-export-host #me-export-doc th { background: #e8eefc; color: #3b5bdb; }
+#me-export-host #me-export-doc h2,
+#me-export-host #me-export-doc h2 * { color: #1e40af !important; -webkit-text-fill-color: #1e40af !important; }
+#me-export-host #me-export-doc th,
+#me-export-host #me-export-doc th * { background: #e8eefc; color: #1e40af !important; -webkit-text-fill-color: #1e40af !important; }
 #me-export-host #me-export-doc td,
-#me-export-host #me-export-doc th { border-color: #9aafd8; color: #1a2030; }
-#me-export-host #me-export-doc .img-wrap figcaption { color: #5a6578; }
-#me-export-host #me-export-doc svg { color: #1a2030; fill: #1a2030; }
+#me-export-host #me-export-doc th { border-color: #9aafd8; }
+#me-export-host #me-export-doc .img-wrap figcaption { color: #4b5563 !important; }
+#me-export-host #me-export-doc svg { color: #111827 !important; fill: #111827 !important; }
 .icon-btn, button {
   font: inherit;
   font-size: 13px;
